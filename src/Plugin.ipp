@@ -60,33 +60,34 @@ namespace GOTHIC_NAMESPACE
 			int defaultSet;            // InventorySet chosen by default
 			int resolvedGuild;
 			int set;
+			bool addMissing;           // AddMissingInv: create the set if the NPC never calls B_CreateAmbientInv
 		};
 
 		// Default sets (indices of the branches in B_CreateAmbientInv_<GUILD>):
 		static GuildRule Rules[] =
 		{
 			// Obywatele:        ItFo_Apple, ItFo_Cheese, ItPo_Health_01, 11x ItMi_Gold
-			{ "GIL_VLK",   3, "Set_VLK",  6, -1, 6 },
+			{ "GIL_VLK",   3, "Set_VLK",  6, -1, 6, false },
 			// Farmerzy:         ItFo_Apple, ItFo_Cheese, ItPo_Health_01, 17x ItMi_Gold
-			{ "GIL_BAU",   8, "Set_BAU",  3, -1, 3 },
+			{ "GIL_BAU",   8, "Set_BAU",  3, -1, 3, false },
 			// Nowicjusze:       3x ItFo_Apple, 2x ItFo_Cheese, 2x ItFo_Beer, ItMi_Sulfur
-			{ "GIL_NOV",   5, "Set_NOV",  3, -1, 3 },
+			{ "GIL_NOV",   5, "Set_NOV",  3, -1, 3, false },
 			// Najemnicy:        ItFoMutton, ItPl_Mushroom_01, 17x ItMi_Gold
-			{ "GIL_SLD",   7, "Set_SLD",  1, -1, 1 },
+			{ "GIL_SLD",   7, "Set_SLD",  1, -1, 1, false },
 			// Magowie Ognia:    ItPl_Health_Herb_01, ItPl_Mushroom_01, ItPl_Mana_Herb_01, 39x ItMi_Gold
-			{ "GIL_KDF",   4, "Set_KDF",  5, -1, 5 },
+			{ "GIL_KDF",   4, "Set_KDF",  5, -1, 5, false },
 			// Straz Miejska:    ItPl_Mushroom_01, ItFo_Sausage, 30x ItMi_Gold
-			{ "GIL_MIL",   2, "Set_MIL",  4, -1, 4 },
+			{ "GIL_MIL",   2, "Set_MIL",  4, -1, 4, false },
 			// Lowcy Smokow:     ItPo_Health_02, 2x ItFo_Booze, ItFo_Wine, 46x ItMi_Gold
-			{ "GIL_DJG",   6, "Set_DJG",  6, -1, 6 },
+			{ "GIL_DJG",   6, "Set_DJG",  6, -1, 6, false },
 			// Paladyni:         ItFo_Bacon, 2x ItPl_Mana_Herb_01, ItMi_Sulfur, ItPl_Dex_Herb_01, 23x ItMi_Gold
-			{ "GIL_PAL",   1, "Set_PAL",  3, -1, 3 },
+			{ "GIL_PAL",   1, "Set_PAL",  3, -1, 3, false },
 			// Skazancy:         ItFo_Apple
-			{ "GIL_STRF", 10, "Set_STRF", 2, -1, 2 },
+			{ "GIL_STRF", 10, "Set_STRF", 2, -1, 2, false },
 			// Piraci:           ItFo_Apple, 2x ItFo_Addon_Grog, 12x ItMi_Gold, 3x ItMi_Joint
-			{ "GIL_PIR",  13, "Set_PIR",  2, -1, 2 },
+			{ "GIL_PIR",  13, "Set_PIR",  2, -1, 2, false },
 			// Bandyci:          ItFo_Apple, 2x ItFo_Booze, ItMi_GoldNugget_Addon, 3x ItMi_Joint
-			{ "GIL_BDT",   9, "Set_BDT",  2, -1, 2 },
+			{ "GIL_BDT",   9, "Set_BDT",  2, -1, 2, false },
 		};
 
 		struct NpcContext
@@ -109,6 +110,7 @@ namespace GOTHIC_NAMESPACE
 		static bool Enabled = true;
 		static bool OnlyWorldStartup = true;
 		static bool TraderDeathInv = true;
+		static zCPar_Symbol* SelfSymbol = nullptr;    // global SELF
 		static std::vector<std::string> AllowedWorlds;
 		static bool AllWorlds = true;
 
@@ -176,10 +178,21 @@ namespace GOTHIC_NAMESPACE
 				start = comma + 1;
 			}
 
+			// Guilds (e.g. PIR,KDF,VLK or *) whose NPCs get the set even when their
+			// script never calls B_CreateAmbientInv (most of Greg's pirates, Pyrokar, ...).
+			zSTRING addMissing = zoptions->ReadString(IniSection, "AddMissingInv", "PIR");
+			std::string addList = "," + ToUpper(addMissing.ToChar()) + ",";
+			for (char& c : addList)
+				if (c == ';' || c == ' ' || c == '\t') c = ',';
+			bool addAll = addList.find(",*,") != std::string::npos;
+
 			for (GuildRule& rule : Rules)
 			{
 				int value = zoptions->ReadInt(IniSection, rule.iniKey, rule.defaultSet);
 				rule.set = (value >= 0 && value < VanillaSetCount) ? value : UseVanillaRandom;
+
+				std::string key = std::string(",") + (rule.iniKey + 4) + ","; // "Set_PIR" -> ",PIR,"
+				rule.addMissing = addAll || addList.find(key) != std::string::npos;
 			}
 		}
 
@@ -222,21 +235,25 @@ namespace GOTHIC_NAMESPACE
 			return StartupDepth > 0 || (ogame && ogame->inScriptStartup);
 		}
 
-		static bool GetGuildSet(oCNpc* npc, int& outSet)
+		static const GuildRule* FindRule(oCNpc* npc)
 		{
 			for (const GuildRule& rule : Rules)
 			{
 				if (rule.resolvedGuild == npc->guild)
-				{
-					if (rule.set == UseVanillaRandom)
-						return false;
-
-					outSet = rule.set;
-					return true;
-				}
+					return &rule;
 			}
 
-			return false;
+			return nullptr;
+		}
+
+		static bool GetGuildSet(oCNpc* npc, int& outSet)
+		{
+			const GuildRule* rule = FindRule(npc);
+			if (!rule || rule->set == UseVanillaRandom)
+				return false;
+
+			outSet = rule->set;
+			return true;
 		}
 
 		// B_CreateAmbientInv called from oCNpc::InitByScript (NPC creation)
@@ -374,10 +391,37 @@ namespace GOTHIC_NAMESPACE
 			if (changed || !SlfSymbol)
 			{
 				SlfSymbol = parser->GetSymbol("B_CREATEAMBIENTINV.SLF");
+				SelfSymbol = parser->GetSymbol("SELF");
 				TraderSymbol = parser->GetSymbol("B_CLEARDEADTRADER.TRADER");
 				TraderArmed = false;
 				ResolveGuildValues();
 			}
+		}
+	}
+
+	namespace FixedAmbientInv
+	{
+		// NPC instance finished without calling B_CreateAmbientInv: run the
+		// guild's B_CreateAmbientInv_<GUILD>(set) ourselves (it fills SELF).
+		static void AddMissingAmbientInv(oCNpc* npc)
+		{
+			const GuildRule* rule = FindRule(npc);
+			if (!rule || !rule->addMissing || !SelfSymbol)
+				return;
+
+			int set = 0;
+			if (!TryGetForcedSet(npc, set))
+				return;
+
+			std::string funcName = std::string("B_CREATEAMBIENTINV_") + (rule->iniKey + 4);
+			int funcIndex = parser->GetIndex(funcName.c_str());
+			if (funcIndex < 0)
+				return;
+
+			int savedSelf = SelfSymbol->offset;
+			SelfSymbol->offset = reinterpret_cast<int>(npc);
+			parser->CallFunc(funcIndex, set);
+			SelfSymbol->offset = savedSelf;
 		}
 	}
 
@@ -403,7 +447,11 @@ namespace GOTHIC_NAMESPACE
 
 		NpcStack.push_back({ self, slf, false });
 		Hook_oCNpc_InitByScript(self, vtable, instance, savegame);
+		bool ambientCalled = NpcStack.back().handled;
 		NpcStack.pop_back();
+
+		if (!ambientCalled && !savegame)
+			AddMissingAmbientInv(self);
 
 		// Leave the parameter as it would be in vanilla if it was not used.
 		if (slf && slf->offset == 0)

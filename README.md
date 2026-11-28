@@ -47,6 +47,15 @@ skrypt wszedł do `B_CreateAmbientInv` dla tego NPC i trwa `STARTUP_<ŚWIAT>`
 z tabeli powyżej, więc przedmioty tworzy sama gra (bez ręcznego dodawania/usuwania).
 Wszystkie inne wywołania `Hlp_Random` trafiają do oryginalnej funkcji silnika.
 
+### NPC bez losowego ekwipunku
+
+Nie każdy NPC woła w swoim skrypcie `B_CreateAmbientInv`. W polskiej wersji nie robi tego
+20 z 22 piratów (m.in. Francis, Samuel, Alligator Jack, Morgan, Henry, Bill, Garett, Skip,
+Bones, Matt, Brandon, Owen, Malcom, Angus, Hank), a także Pyrokar, Gorax, większość
+handlarzy w mieście, Fortuno, Bloodwyn i Scatty. Dla gildii z listy `AddMissingInv`
+(domyślnie `PIR`) plugin sam wywołuje `B_CreateAmbientInv_<GILDIA>(zestaw)` po utworzeniu
+takiego NPC, więc dostaje on ten sam zestaw co reszta gildii.
+
 ### Handlarze
 
 Handlarze (np. Isgaroth, Karras, Gorax, Bosper, Constantino, Zuris, Bennet, Fisk, Huno,
@@ -82,6 +91,11 @@ OnlyWorldStartup=1
 ; 1 = ogłuszony/zabity handlarz (B_ClearDeadTrader) też dostaje zestaw swojej gildii
 ; 0 = oryginalne losowanie u handlarzy
 TraderDeathInv=1
+; Gildie, których NPC dostają zestaw, nawet jeśli ich skrypt w ogóle nie tworzy
+; ekwipunku (B_CreateAmbientInv) - np. większość piratów Grega, Pyrokar, Gorax,
+; część handlarzy. Lista kluczy: VLK,BAU,NOV,SLD,KDF,MIL,DJG,PAL,STRF,PIR,BDT,
+; * = wszystkie, pusto = nikt
+AddMissingInv=PIR
 ; Światy, w których plugin działa: * = wszystkie,
 ; albo lista, np. NEWWORLD.ZEN,OLDWORLD.ZEN,ADDONWORLD.ZEN,DRAGONISLAND.ZEN
 Worlds=*

@@ -21,6 +21,9 @@ NEWWORLD.ZEN (Khorinis), OLDWORLD.ZEN (Górnicza Dolina), ADDONWORLD.ZEN
                       3x łodyga bagiennego ziela
   Bandyci           - jabłko, 2x gin, bryłka złota, 3x łodyga bagiennego ziela
 
+Piraci, którym gra w ogóle nie tworzy ekwipunku (większość załogi Grega),
+też dostają zestaw piratów. Inne gildie można dodać opcją AddMissingInv.
+
 Handlarze (np. Isgaroth, Karras, Gorax, Bosper, Bennet, Fisk) po pierwszym
 ogłuszeniu lub śmierci dostają zestaw swojej gildii (gra czyści wtedy ich
 towar i losuje ekwipunek od nowa - plugin wymusza i ten wynik).

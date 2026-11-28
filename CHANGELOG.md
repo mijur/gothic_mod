@@ -10,6 +10,9 @@ paladyni, skazańcy, piraci, bandyci).
 Ogłuszeni lub zabici handlarze (np. Isgaroth) dostają ten sam zestaw co reszta gildii
 (opcja `TraderDeathInv`).
 
+Piraci, których skrypt nie tworzy ekwipunku (większość załogi Grega), dostają zestaw
+piratów (opcja `AddMissingInv`, domyślnie `PIR`).
+
 ## Pobieranie
 - **zFixedAmbientInv-1.0.0.zip** – paczka z `Data\zFixedAmbientInv.vdf`, instrukcją (`CZYTAJ_MNIE.txt`) i przykładową konfiguracją.
 - **zFixedAmbientInv.vdf** – sam plugin.
