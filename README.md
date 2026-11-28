@@ -1,8 +1,9 @@
 # zFixedAmbientInv — plugin Union 1.0m dla Gothic II: Noc Kruka
 
 Plugin sprawia, że **losowy ekwipunek NPC** (skrypt `B_CreateAmbientInv`) tworzony
-podczas **pierwszego tworzenia światów** `NEWWORLD.ZEN`, `ADDONWORLD.ZEN` i
-`DRAGONISLAND.ZEN` jest zawsze tym samym, wybranym zestawem:
+podczas **pierwszego tworzenia każdego świata** — Khorinis (`NEWWORLD.ZEN`), Górniczej
+Doliny (`OLDWORLD.ZEN`), Jarkendaru (`ADDONWORLD.ZEN`) i Wyspy Smoków (`DRAGONISLAND.ZEN`)
+— jest zawsze tym samym, wybranym zestawem:
 
 | Gildia | Stała | Zestaw (`InventorySet`) | Zawartość |
 |---|---|---|---|
@@ -18,8 +19,8 @@ podczas **pierwszego tworzenia światów** `NEWWORLD.ZEN`, `ADDONWORLD.ZEN` i
 | Piraci | `GIL_PIR` | 2 | jabłko, 2× grog prawdziwego marynarza, 12 złota, 3× łodyga bagiennego ziela |
 | Bandyci | `GIL_BDT` | 2 | jabłko, 2× gin, bryłka złota, 3× łodyga bagiennego ziela |
 
-Pozostałe gildie (np. poszukiwacze `GIL_DMT`, Magowie Wody) oraz Górnicza Dolina
-(`OLDWORLD.ZEN`) zachowują oryginalne losowanie.
+Pozostałe gildie (np. poszukiwacze `GIL_DMT`, Magowie Wody) zachowują oryginalne
+losowanie. Listę światów można zawęzić opcją `Worlds` w `Gothic.ini`.
 
 ## Pobieranie
 
@@ -81,7 +82,9 @@ OnlyWorldStartup=1
 ; 1 = ogłuszony/zabity handlarz (B_ClearDeadTrader) też dostaje zestaw swojej gildii
 ; 0 = oryginalne losowanie u handlarzy
 TraderDeathInv=1
-Worlds=NEWWORLD.ZEN,ADDONWORLD.ZEN,DRAGONISLAND.ZEN
+; Światy, w których plugin działa: * = wszystkie,
+; albo lista, np. NEWWORLD.ZEN,OLDWORLD.ZEN,ADDONWORLD.ZEN,DRAGONISLAND.ZEN
+Worlds=*
 ; numer zestawu 0..6 z B_CreateAmbientInv_<GILDIA>, -1 = oryginalne losowanie
 Set_VLK=6
 Set_BAU=3

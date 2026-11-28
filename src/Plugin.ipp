@@ -110,6 +110,10 @@ namespace GOTHIC_NAMESPACE
 		static bool OnlyWorldStartup = true;
 		static bool TraderDeathInv = true;
 		static std::vector<std::string> AllowedWorlds;
+		static bool AllWorlds = true;
+
+		// Default of version 1.0.0 (written into Gothic.ini on first run).
+		constexpr const char* LegacyDefaultWorlds = "NEWWORLD.ZEN,ADDONWORLD.ZEN,DRAGONISLAND.ZEN";
 
 		static std::string ToUpper(std::string s)
 		{
@@ -145,16 +149,27 @@ namespace GOTHIC_NAMESPACE
 			OnlyWorldStartup = zoptions->ReadBool(IniSection, "OnlyWorldStartup", 1) != 0;
 			TraderDeathInv = zoptions->ReadBool(IniSection, "TraderDeathInv", 1) != 0;
 
-			zSTRING worlds = zoptions->ReadString(IniSection, "Worlds", "NEWWORLD.ZEN,ADDONWORLD.ZEN,DRAGONISLAND.ZEN");
-			std::string list = ToUpper(worlds.ToChar());
+			// "*" = every world (NEWWORLD, OLDWORLD, ADDONWORLD, DRAGONISLAND, mod worlds)
+			zSTRING worlds = zoptions->ReadString(IniSection, "Worlds", "*");
+			std::string list = ToUpper(Trim(worlds.ToChar()));
 
+			// Upgrade the unchanged 1.0.0 default to all worlds.
+			if (list == LegacyDefaultWorlds)
+			{
+				list = "*";
+				zoptions->WriteString(IniSection, "Worlds", zSTRING("*"), 0);
+			}
+
+			AllWorlds = false;
 			AllowedWorlds.clear();
 			size_t start = 0;
 			while (start <= list.size())
 			{
 				size_t comma = list.find_first_of(",;", start);
 				std::string item = Trim(list.substr(start, comma == std::string::npos ? std::string::npos : comma - start));
-				if (!item.empty())
+				if (item == "*")
+					AllWorlds = true;
+				else if (!item.empty())
 					AllowedWorlds.push_back(BaseName(item));
 				if (comma == std::string::npos)
 					break;
@@ -188,6 +203,9 @@ namespace GOTHIC_NAMESPACE
 			oCWorld* world = ogame->GetGameWorld();
 			if (!world)
 				return false;
+
+			if (AllWorlds)
+				return true;
 
 			std::string name = ToUpper(BaseName(world->GetWorldFilename().ToChar()));
 			for (const std::string& allowed : AllowedWorlds)

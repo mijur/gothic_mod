@@ -12,8 +12,9 @@ OnlyWorldStartup=1
 ; 0 = oryginalne losowanie u handlarzy
 TraderDeathInv=1
 
-; Światy, w których plugin działa (oddzielone przecinkami)
-Worlds=NEWWORLD.ZEN,ADDONWORLD.ZEN,DRAGONISLAND.ZEN
+; Światy, w których plugin działa: * = wszystkie,
+; albo lista, np. NEWWORLD.ZEN,OLDWORLD.ZEN,ADDONWORLD.ZEN,DRAGONISLAND.ZEN
+Worlds=*
 
 ; Numer zestawu 0..6 z B_CreateAmbientInv_<GILDIA>, -1 = oryginalne losowanie
 Set_VLK=6
