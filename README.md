@@ -21,6 +21,20 @@ podczas **pierwszego tworzenia światów** `NEWWORLD.ZEN`, `ADDONWORLD.ZEN` i
 Pozostałe gildie (np. poszukiwacze `GIL_DMT`, Magowie Wody) oraz Górnicza Dolina
 (`OLDWORLD.ZEN`) zachowują oryginalne losowanie.
 
+## Pobieranie
+
+**[⬇ Pobierz najnowszą wersję (Releases)](https://github.com/mijur/gothic_mod/releases/latest)**
+
+Na stronie wydania znajdziesz:
+- **`zFixedAmbientInv-<wersja>.zip`** — gotowa paczka: `Data\zFixedAmbientInv.vdf`,
+  instrukcja `CZYTAJ_MNIE.txt` i przykładowa konfiguracja `Gothic.ini.przyklad.txt`,
+- **`zFixedAmbientInv.vdf`** — sam plugin
+  ([bezpośredni link](https://github.com/mijur/gothic_mod/releases/latest/download/zFixedAmbientInv.vdf)).
+
+Wersje testowe (budowane z każdego commita) są dostępne jako artefakty w zakładce
+[Actions → Build Plugin](https://github.com/mijur/gothic_mod/actions/workflows/plugin.yml)
+(wymaga zalogowania na GitHubie).
+
 ## Jak to działa
 
 W oryginalnych skryptach `B_CreateAmbientInv(slf)` wykonuje `zufall = Hlp_Random(7)`
@@ -39,7 +53,7 @@ przypłynięcie na Wyspę Smoków).
 ## Instalacja
 
 1. Zainstaluj **Union 1.0m** (np. z paczką Gothic 2 NK ze Steam).
-2. Pobierz `zFixedAmbientInv.vdf` (artefakt z GitHub Actions / Release).
+2. Pobierz `zFixedAmbientInv.vdf` (zobacz [Pobieranie](#pobieranie)).
 3. Skopiuj go do `Gothic II\Data\`.
 4. Rozpocznij **nową grę** (zapisy z już utworzonymi światami nie są zmieniane).
 
