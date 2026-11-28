@@ -1,0 +1,330 @@
+// This file is included separately for each engine version.
+//
+// zFixedAmbientInv
+// ----------------
+// Gothic II: Noc Kruka (Gothic II Addon) -- Union 1.0m plugin.
+//
+// Vanilla scripts (Story/NPC_Scripts/B_CreateAmbientInv.d):
+//
+//     func void B_CreateAmbientInv(var C_Npc slf)
+//     {
+//         var int zufall;
+//         zufall = Hlp_Random(7);
+//         if (slf.guild == GIL_VLK) { B_CreateAmbientInv_VLK(zufall); }
+//         ...
+//     };
+//
+// Each B_CreateAmbientInv_<GUILD>(InventorySet) creates one of seven fixed
+// item sets (InventorySet 0..6). This plugin intercepts the external
+// Hlp_Random only for that one call (the first Hlp_Random executed inside
+// B_CreateAmbientInv for an NPC that is currently being initialised by
+// oCNpc::InitByScript) and returns the index of the set chosen by the user,
+// so the game itself creates exactly that set. Every other Hlp_Random call
+// in the game is passed through to the original engine function untouched.
+
+#include <string>
+#include <vector>
+#include <cctype>
+
+namespace GOTHIC_NAMESPACE
+{
+#if ENGINE == Engine_G2A
+
+	namespace FixedAmbientInv
+	{
+		using ExternalFunc = int(__cdecl*)();
+
+		constexpr const char* IniSection = "ZFIXEDAMBIENTINV";
+		constexpr int VanillaSetCount = 7; // Hlp_Random(7) in B_CreateAmbientInv
+		constexpr int UseVanillaRandom = -1;
+
+		struct GuildRule
+		{
+			const char* guildSymbol;   // Daedalus constant, e.g. GIL_VLK
+			int fallbackGuildValue;    // value from Constants.d, used if the symbol is missing
+			const char* iniKey;        // key in Gothic.ini
+			int defaultSet;            // InventorySet chosen by default
+			int resolvedGuild;
+			int set;
+		};
+
+		// Default sets (indices of the branches in B_CreateAmbientInv_<GUILD>):
+		static GuildRule Rules[] =
+		{
+			// Obywatele:        ItFo_Apple, ItFo_Cheese, ItPo_Health_01, 11x ItMi_Gold
+			{ "GIL_VLK",   3, "Set_VLK",  6, -1, 6 },
+			// Farmerzy:         ItFo_Apple, ItFo_Cheese, ItPo_Health_01, 17x ItMi_Gold
+			{ "GIL_BAU",   8, "Set_BAU",  3, -1, 3 },
+			// Nowicjusze:       3x ItFo_Apple, 2x ItFo_Cheese, 2x ItFo_Beer, ItMi_Sulfur
+			{ "GIL_NOV",   5, "Set_NOV",  3, -1, 3 },
+			// Najemnicy:        ItFoMutton, ItPl_Mushroom_01, 17x ItMi_Gold
+			{ "GIL_SLD",   7, "Set_SLD",  1, -1, 1 },
+			// Magowie Ognia:    ItPl_Health_Herb_01, ItPl_Mushroom_01, ItPl_Mana_Herb_01, 39x ItMi_Gold
+			{ "GIL_KDF",   4, "Set_KDF",  5, -1, 5 },
+			// Straz Miejska:    ItPl_Mushroom_01, ItFo_Sausage, 30x ItMi_Gold
+			{ "GIL_MIL",   2, "Set_MIL",  4, -1, 4 },
+			// Lowcy Smokow:     ItPo_Health_02, 2x ItFo_Booze, ItFo_Wine, 46x ItMi_Gold
+			{ "GIL_DJG",   6, "Set_DJG",  6, -1, 6 },
+			// Paladyni:         ItFo_Bacon, 2x ItPl_Mana_Herb_01, ItMi_Sulfur, ItPl_Dex_Herb_01, 23x ItMi_Gold
+			{ "GIL_PAL",   1, "Set_PAL",  3, -1, 3 },
+			// Skazancy:         ItFo_Apple
+			{ "GIL_STRF", 10, "Set_STRF", 2, -1, 2 },
+			// Piraci:           ItFo_Apple, 2x ItFo_Addon_Grog, 12x ItMi_Gold, 3x ItMi_Joint
+			{ "GIL_PIR",  13, "Set_PIR",  2, -1, 2 },
+			// Bandyci:          ItFo_Apple, 2x ItFo_Booze, ItMi_GoldNugget_Addon, 3x ItMi_Joint
+			{ "GIL_BDT",   9, "Set_BDT",  2, -1, 2 },
+		};
+
+		struct NpcContext
+		{
+			oCNpc* npc;
+			zCPar_Symbol* slfSymbol; // B_CREATEAMBIENTINV.SLF
+			bool handled;
+		};
+
+		static ExternalFunc OriginalHlpRandom = nullptr;
+		static std::vector<NpcContext> NpcStack;
+		static int StartupDepth = 0;
+		static bool StartupWorldAllowed = false;
+
+		static bool SettingsLoaded = false;
+		static bool Enabled = true;
+		static bool OnlyWorldStartup = true;
+		static std::vector<std::string> AllowedWorlds;
+
+		static std::string ToUpper(std::string s)
+		{
+			for (char& c : s)
+				c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+			return s;
+		}
+
+		static std::string Trim(const std::string& s)
+		{
+			size_t b = s.find_first_not_of(" \t\r\n");
+			if (b == std::string::npos)
+				return std::string();
+			size_t e = s.find_last_not_of(" \t\r\n");
+			return s.substr(b, e - b + 1);
+		}
+
+		// "NEWWORLD\\NEWWORLD.ZEN" -> "NEWWORLD.ZEN"
+		static std::string BaseName(const std::string& path)
+		{
+			size_t pos = path.find_last_of("\\/");
+			return pos == std::string::npos ? path : path.substr(pos + 1);
+		}
+
+		static void LoadSettings()
+		{
+			if (SettingsLoaded || !zoptions)
+				return;
+
+			SettingsLoaded = true;
+
+			Enabled = zoptions->ReadBool(IniSection, "Enabled", 1) != 0;
+			OnlyWorldStartup = zoptions->ReadBool(IniSection, "OnlyWorldStartup", 1) != 0;
+
+			zSTRING worlds = zoptions->ReadString(IniSection, "Worlds", "NEWWORLD.ZEN,ADDONWORLD.ZEN,DRAGONISLAND.ZEN");
+			std::string list = ToUpper(worlds.ToChar());
+
+			AllowedWorlds.clear();
+			size_t start = 0;
+			while (start <= list.size())
+			{
+				size_t comma = list.find_first_of(",;", start);
+				std::string item = Trim(list.substr(start, comma == std::string::npos ? std::string::npos : comma - start));
+				if (!item.empty())
+					AllowedWorlds.push_back(BaseName(item));
+				if (comma == std::string::npos)
+					break;
+				start = comma + 1;
+			}
+
+			for (GuildRule& rule : Rules)
+			{
+				int value = zoptions->ReadInt(IniSection, rule.iniKey, rule.defaultSet);
+				rule.set = (value >= 0 && value < VanillaSetCount) ? value : UseVanillaRandom;
+			}
+		}
+
+		static void ResolveGuildValues()
+		{
+			for (GuildRule& rule : Rules)
+			{
+				rule.resolvedGuild = rule.fallbackGuildValue;
+
+				zCPar_Symbol* sym = parser->GetSymbol(rule.guildSymbol);
+				if (sym && sym->type == zPAR_TYPE_INT && sym->ele == 1)
+					rule.resolvedGuild = sym->single_intdata;
+			}
+		}
+
+		static bool IsCurrentWorldAllowed()
+		{
+			if (!ogame)
+				return false;
+
+			oCWorld* world = ogame->GetGameWorld();
+			if (!world)
+				return false;
+
+			std::string name = ToUpper(BaseName(world->GetWorldFilename().ToChar()));
+			for (const std::string& allowed : AllowedWorlds)
+			{
+				if (name == allowed)
+					return true;
+			}
+
+			return false;
+		}
+
+		static bool IsInWorldStartup()
+		{
+			return StartupDepth > 0 || (ogame && ogame->inScriptStartup);
+		}
+
+		static bool TryGetForcedSet(oCNpc* npc, int& outSet)
+		{
+			if (!Enabled || !npc)
+				return false;
+
+			if (OnlyWorldStartup)
+			{
+				if (!IsInWorldStartup())
+					return false;
+
+				bool worldOk = StartupDepth > 0 ? StartupWorldAllowed : IsCurrentWorldAllowed();
+				if (!worldOk)
+					return false;
+			}
+			else if (!IsCurrentWorldAllowed())
+			{
+				return false;
+			}
+
+			for (const GuildRule& rule : Rules)
+			{
+				if (rule.resolvedGuild == npc->guild)
+				{
+					if (rule.set == UseVanillaRandom)
+						return false;
+
+					outSet = rule.set;
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		int __cdecl Hlp_Random_Hooked()
+		{
+			if (!NpcStack.empty())
+			{
+				NpcContext& ctx = NpcStack.back();
+
+				// The parameter slf of B_CreateAmbientInv is cleared before the NPC
+				// instance runs, so it points to this NPC only after the script has
+				// entered B_CreateAmbientInv. Its first statement is Hlp_Random(7).
+				if (!ctx.handled && ctx.slfSymbol &&
+					ctx.slfSymbol->offset == reinterpret_cast<int>(ctx.npc))
+				{
+					ctx.handled = true;
+
+					int forcedSet = 0;
+					if (TryGetForcedSet(ctx.npc, forcedSet))
+					{
+						zCParser* par = zCParser::GetParser();
+						int range = 0;
+						par->GetParameter(range);
+
+						if (range == VanillaSetCount)
+						{
+							par->SetReturn(forcedSet);
+						}
+						else
+						{
+							// Scripts were modified (different number of sets) --
+							// keep the random behaviour.
+							par->SetReturn(range > 0 ? static_cast<int>(GetTickCount() % static_cast<DWORD>(range)) : 0);
+						}
+
+						return 0;
+					}
+				}
+			}
+
+			return OriginalHlpRandom ? OriginalHlpRandom() : 0;
+		}
+
+		static void EnsureHlpRandomHooked()
+		{
+			zCPar_Symbol* sym = parser->GetSymbol("HLP_RANDOM");
+			if (!sym)
+				return;
+
+			int current = sym->single_intdata;
+			int ours = reinterpret_cast<int>(&Hlp_Random_Hooked);
+			if (current == 0 || current == ours)
+				return;
+
+			OriginalHlpRandom = reinterpret_cast<ExternalFunc>(current);
+			sym->single_intdata = ours;
+			ResolveGuildValues();
+		}
+	}
+
+	// ------------------------------------------------------------------
+	// oCNpc::InitByScript -- runs the NPC instance (and B_CreateAmbientInv)
+	// ------------------------------------------------------------------
+	void __fastcall oCNpc_InitByScript(oCNpc* self, void* vtable, int instance, int savegame);
+	auto Hook_oCNpc_InitByScript = Union::CreateHook(SIGNATURE_OF(&oCNpc::InitByScript), &oCNpc_InitByScript, Union::HookType::Hook_Detours);
+	void __fastcall oCNpc_InitByScript(oCNpc* self, void* vtable, int instance, int savegame)
+	{
+		using namespace FixedAmbientInv;
+
+		LoadSettings();
+		EnsureHlpRandomHooked();
+
+		zCPar_Symbol* slf = parser->GetSymbol("B_CREATEAMBIENTINV.SLF");
+		int savedSlf = 0;
+		if (slf)
+		{
+			savedSlf = slf->offset;
+			slf->offset = 0;
+		}
+
+		NpcStack.push_back({ self, slf, false });
+		Hook_oCNpc_InitByScript(self, vtable, instance, savegame);
+		NpcStack.pop_back();
+
+		// Leave the parameter as it would be in vanilla if it was not used.
+		if (slf && slf->offset == 0)
+			slf->offset = savedSlf;
+	}
+
+	// ------------------------------------------------------------------
+	// oCGame::CallScriptStartup -- runs STARTUP_<WORLD> on first visit
+	// ------------------------------------------------------------------
+	void __fastcall oCGame_CallScriptStartup(oCGame* self, void* vtable);
+	auto Hook_oCGame_CallScriptStartup = Union::CreateHook(SIGNATURE_OF(&oCGame::CallScriptStartup), &oCGame_CallScriptStartup, Union::HookType::Hook_Detours);
+	void __fastcall oCGame_CallScriptStartup(oCGame* self, void* vtable)
+	{
+		using namespace FixedAmbientInv;
+
+		LoadSettings();
+		EnsureHlpRandomHooked();
+
+		bool previousAllowed = StartupWorldAllowed;
+		StartupWorldAllowed = IsCurrentWorldAllowed();
+		StartupDepth++;
+
+		Hook_oCGame_CallScriptStartup(self, vtable);
+
+		StartupDepth--;
+		StartupWorldAllowed = previousAllowed;
+	}
+
+#endif // ENGINE == Engine_G2A
+}

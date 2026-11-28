@@ -1,0 +1,83 @@
+# zFixedAmbientInv — plugin Union 1.0m dla Gothic II: Noc Kruka
+
+Plugin sprawia, że **losowy ekwipunek NPC** (skrypt `B_CreateAmbientInv`) tworzony
+podczas **pierwszego tworzenia światów** `NEWWORLD.ZEN`, `ADDONWORLD.ZEN` i
+`DRAGONISLAND.ZEN` jest zawsze tym samym, wybranym zestawem:
+
+| Gildia | Stała | Zestaw (`InventorySet`) | Zawartość |
+|---|---|---|---|
+| Obywatele | `GIL_VLK` | 6 | jabłko, ser, esencja lecznicza, 11 złota |
+| Farmerzy | `GIL_BAU` | 3 | jabłko, ser, esencja lecznicza, 17 złota |
+| Nowicjusze | `GIL_NOV` | 3 | 3× jabłko, 2× ser, 2× piwo, siarka |
+| Najemnicy | `GIL_SLD` | 1 | smażone mięso, ciemny grzyb, 17 złota |
+| Magowie Ognia | `GIL_KDF` | 5 | roślina lecznicza, ciemny grzyb, ognista pokrzywa, 39 złota |
+| Straż Miejska | `GIL_MIL` | 4 | ciemny grzyb, kiełbasa, 30 złota |
+| Łowcy Smoków | `GIL_DJG` | 6 | ekstrakt leczniczy, 2× gin, wino, 46 złota |
+| Paladyni | `GIL_PAL` | 3 | szynka, 2× ognista pokrzywa, siarka, goblinie jagody, 23 złota |
+| Skazańcy | `GIL_STRF` | 2 | jabłko |
+| Piraci | `GIL_PIR` | 2 | jabłko, 2× grog prawdziwego marynarza, 12 złota, 3× łodyga bagiennego ziela |
+| Bandyci | `GIL_BDT` | 2 | jabłko, 2× gin, bryłka złota, 3× łodyga bagiennego ziela |
+
+Pozostałe gildie (np. poszukiwacze `GIL_DMT`, Magowie Wody) oraz Górnicza Dolina
+(`OLDWORLD.ZEN`) zachowują oryginalne losowanie.
+
+## Jak to działa
+
+W oryginalnych skryptach `B_CreateAmbientInv(slf)` wykonuje `zufall = Hlp_Random(7)`
+i wywołuje `B_CreateAmbientInv_<GILDIA>(zufall)`, który tworzy jeden z 7 zestawów.
+Plugin podmienia zewnętrzną funkcję `Hlp_Random`, ale zmienia wynik **tylko** dla tego
+jednego wywołania — gdy NPC jest właśnie inicjalizowany (`oCNpc::InitByScript`),
+skrypt wszedł do `B_CreateAmbientInv` dla tego NPC i trwa `STARTUP_<ŚWIAT>`
+(`oCGame::CallScriptStartup`) jednego z wybranych światów. Zwracany jest numer zestawu
+z tabeli powyżej, więc przedmioty tworzy sama gra (bez ręcznego dodawania/usuwania).
+Wszystkie inne wywołania `Hlp_Random` trafiają do oryginalnej funkcji silnika.
+
+Wczytywanie zapisów nie zmienia ekwipunku — działa to tylko przy pierwszym wejściu
+do danego świata (nowa gra → Khorinis, pierwsze wejście do Jarkendaru, pierwsze
+przypłynięcie na Wyspę Smoków).
+
+## Instalacja
+
+1. Zainstaluj **Union 1.0m** (np. z paczką Gothic 2 NK ze Steam).
+2. Pobierz `zFixedAmbientInv.vdf` (artefakt z GitHub Actions / Release).
+3. Skopiuj go do `Gothic II\Data\`.
+4. Rozpocznij **nową grę** (zapisy z już utworzonymi światami nie są zmieniane).
+
+Plik `.vdf` zawiera `System\Autorun\zFixedAmbientInv.dll` oraz `UnionAPI.dll`.
+
+## Konfiguracja (opcjonalna) — `Gothic.ini`
+
+```ini
+[ZFIXEDAMBIENTINV]
+Enabled=1
+; 1 = tylko NPC tworzeni przy pierwszym tworzeniu świata (STARTUP_*)
+; 0 = także NPC dodani później przez Wld_InsertNpc (np. w kolejnych rozdziałach)
+OnlyWorldStartup=1
+Worlds=NEWWORLD.ZEN,ADDONWORLD.ZEN,DRAGONISLAND.ZEN
+; numer zestawu 0..6 z B_CreateAmbientInv_<GILDIA>, -1 = oryginalne losowanie
+Set_VLK=6
+Set_BAU=3
+Set_NOV=3
+Set_SLD=1
+Set_KDF=5
+Set_MIL=4
+Set_DJG=6
+Set_PAL=3
+Set_STRF=2
+Set_PIR=2
+Set_BDT=2
+```
+
+## Kompilacja
+
+Projekt bazuje na [union-plugin-template](https://github.com/Patrix9999/union-plugin-template)
+(Union API + Gothic API, MSVC x86).
+
+```bash
+git clone --recursive <url>
+cmake --preset G2A-Release
+cmake --build --preset G2A-Release
+```
+
+Każdy push uruchamia workflow **Build Plugin** (GitHub Actions, Windows/MSVC), który
+publikuje gotowy `zFixedAmbientInv.vdf` jako artefakt. Wypchnięcie taga tworzy Release.
