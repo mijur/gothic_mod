@@ -7,6 +7,9 @@ Ekwipunek NPC tworzony przez `B_CreateAmbientInv` przy pierwszym tworzeniu świa
 (obywatele, farmerzy, nowicjusze, najemnicy, Magowie Ognia, straż miejska, łowcy smoków,
 paladyni, skazańcy, piraci, bandyci).
 
+Ogłuszeni lub zabici handlarze (np. Isgaroth) dostają ten sam zestaw co reszta gildii
+(opcja `TraderDeathInv`).
+
 ## Pobieranie
 - **zFixedAmbientInv-1.0.0.zip** – paczka z `Data\zFixedAmbientInv.vdf`, instrukcją (`CZYTAJ_MNIE.txt`) i przykładową konfiguracją.
 - **zFixedAmbientInv.vdf** – sam plugin.

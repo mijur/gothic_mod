@@ -8,6 +8,9 @@ Enabled=1
 ; 1 = tylko NPC tworzeni przy pierwszym tworzeniu świata (STARTUP_*)
 ; 0 = także NPC dodawani później w trakcie gry (np. w kolejnych rozdziałach)
 OnlyWorldStartup=1
+; 1 = ogłuszony/zabity handlarz (B_ClearDeadTrader) też dostaje zestaw swojej gildii
+; 0 = oryginalne losowanie u handlarzy
+TraderDeathInv=1
 
 ; Światy, w których plugin działa (oddzielone przecinkami)
 Worlds=NEWWORLD.ZEN,ADDONWORLD.ZEN,DRAGONISLAND.ZEN

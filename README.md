@@ -46,6 +46,17 @@ skrypt wszedł do `B_CreateAmbientInv` dla tego NPC i trwa `STARTUP_<ŚWIAT>`
 z tabeli powyżej, więc przedmioty tworzy sama gra (bez ręcznego dodawania/usuwania).
 Wszystkie inne wywołania `Hlp_Random` trafiają do oryginalnej funkcji silnika.
 
+### Handlarze
+
+Handlarze (np. Isgaroth, Karras, Gorax, Bosper, Constantino, Zuris, Bennet, Fisk, Huno,
+Garett) po ogłuszeniu lub śmierci mają cały ekwipunek czyszczony przez skrypt
+`B_ClearDeadTrader`, który od razu losuje go ponownie przez `B_CreateAmbientInv`.
+Plugin wymusza zestaw gildii także w tym przypadku (opcja `TraderDeathInv`), więc np.
+pokonany Isgaroth dropi to samo co inni Magowie Ognia. Wykrywa to przez podpięcie funkcji
+`Npc_ClearInventory`, którą `B_ClearDeadTrader` woła tuż przed `B_CreateAmbientInv`.
+Gra tworzy ten ekwipunek tylko przy pierwszym pokonaniu handlarza, za które dostajesz
+doświadczenie. Przy kolejnym ogłuszeniu jego ekwipunek zostaje pusty, tak jak w oryginale.
+
 Wczytywanie zapisów nie zmienia ekwipunku — działa to tylko przy pierwszym wejściu
 do danego świata (nowa gra → Khorinis, pierwsze wejście do Jarkendaru, pierwsze
 przypłynięcie na Wyspę Smoków).
@@ -67,6 +78,9 @@ Enabled=1
 ; 1 = tylko NPC tworzeni przy pierwszym tworzeniu świata (STARTUP_*)
 ; 0 = także NPC dodani później przez Wld_InsertNpc (np. w kolejnych rozdziałach)
 OnlyWorldStartup=1
+; 1 = ogłuszony/zabity handlarz (B_ClearDeadTrader) też dostaje zestaw swojej gildii
+; 0 = oryginalne losowanie u handlarzy
+TraderDeathInv=1
 Worlds=NEWWORLD.ZEN,ADDONWORLD.ZEN,DRAGONISLAND.ZEN
 ; numer zestawu 0..6 z B_CreateAmbientInv_<GILDIA>, -1 = oryginalne losowanie
 Set_VLK=6

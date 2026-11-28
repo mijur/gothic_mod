@@ -21,6 +21,10 @@ NEWWORLD.ZEN (Khorinis), ADDONWORLD.ZEN (Jarkendar) i DRAGONISLAND.ZEN
                       3x łodyga bagiennego ziela
   Bandyci           - jabłko, 2x gin, bryłka złota, 3x łodyga bagiennego ziela
 
+Handlarze (np. Isgaroth, Karras, Gorax, Bosper, Bennet, Fisk) po pierwszym
+ogłuszeniu lub śmierci dostają zestaw swojej gildii (gra czyści wtedy ich
+towar i losuje ekwipunek od nowa - plugin wymusza i ten wynik).
+
 Górnicza Dolina oraz pozostałe gildie losują ekwipunek jak w oryginale.
 
 WYMAGANIA

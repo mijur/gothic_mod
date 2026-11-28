@@ -21,6 +21,20 @@
 // oCNpc::InitByScript) and returns the index of the set chosen by the user,
 // so the game itself creates exactly that set. Every other Hlp_Random call
 // in the game is passed through to the original engine function untouched.
+//
+// Traders (e.g. Isgaroth, Karras, Gorax, Bosper, Bennet, Fisk ...) get their
+// whole inventory replaced when they are knocked out or killed:
+//
+//     func void B_ClearDeadTrader(var C_Npc Trader)
+//     {
+//         Npc_ClearInventory(Trader);
+//         if (Trader.aivar[AIV_VictoryXPGiven] == FALSE) { B_CreateAmbientInv(Trader); };
+//         ...
+//     };
+//
+// The external Npc_ClearInventory is wrapped as well: it arms a one-shot
+// context, and if B_CreateAmbientInv is entered next for the same NPC that is
+// B_ClearDeadTrader.Trader, its Hlp_Random(7) is forced too (TraderDeathInv).
 
 #include <string>
 #include <vector>
@@ -83,6 +97,10 @@ namespace GOTHIC_NAMESPACE
 		};
 
 		static ExternalFunc OriginalHlpRandom = nullptr;
+		static ExternalFunc OriginalNpcClearInventory = nullptr;
+		static zCPar_Symbol* SlfSymbol = nullptr;     // B_CREATEAMBIENTINV.SLF
+		static zCPar_Symbol* TraderSymbol = nullptr;  // B_CLEARDEADTRADER.TRADER
+		static bool TraderArmed = false;
 		static std::vector<NpcContext> NpcStack;
 		static int StartupDepth = 0;
 		static bool StartupWorldAllowed = false;
@@ -90,6 +108,7 @@ namespace GOTHIC_NAMESPACE
 		static bool SettingsLoaded = false;
 		static bool Enabled = true;
 		static bool OnlyWorldStartup = true;
+		static bool TraderDeathInv = true;
 		static std::vector<std::string> AllowedWorlds;
 
 		static std::string ToUpper(std::string s)
@@ -124,6 +143,7 @@ namespace GOTHIC_NAMESPACE
 
 			Enabled = zoptions->ReadBool(IniSection, "Enabled", 1) != 0;
 			OnlyWorldStartup = zoptions->ReadBool(IniSection, "OnlyWorldStartup", 1) != 0;
+			TraderDeathInv = zoptions->ReadBool(IniSection, "TraderDeathInv", 1) != 0;
 
 			zSTRING worlds = zoptions->ReadString(IniSection, "Worlds", "NEWWORLD.ZEN,ADDONWORLD.ZEN,DRAGONISLAND.ZEN");
 			std::string list = ToUpper(worlds.ToChar());
@@ -184,6 +204,24 @@ namespace GOTHIC_NAMESPACE
 			return StartupDepth > 0 || (ogame && ogame->inScriptStartup);
 		}
 
+		static bool GetGuildSet(oCNpc* npc, int& outSet)
+		{
+			for (const GuildRule& rule : Rules)
+			{
+				if (rule.resolvedGuild == npc->guild)
+				{
+					if (rule.set == UseVanillaRandom)
+						return false;
+
+					outSet = rule.set;
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		// B_CreateAmbientInv called from oCNpc::InitByScript (NPC creation)
 		static bool TryGetForcedSet(oCNpc* npc, int& outSet)
 		{
 			if (!Enabled || !npc)
@@ -203,19 +241,37 @@ namespace GOTHIC_NAMESPACE
 				return false;
 			}
 
-			for (const GuildRule& rule : Rules)
+			return GetGuildSet(npc, outSet);
+		}
+
+		// B_CreateAmbientInv called from B_ClearDeadTrader (trader knocked out / killed)
+		static bool TryGetForcedTraderSet(oCNpc* npc, int& outSet)
+		{
+			if (!Enabled || !TraderDeathInv || !npc)
+				return false;
+
+			if (!IsCurrentWorldAllowed())
+				return false;
+
+			return GetGuildSet(npc, outSet);
+		}
+
+		static void ReturnForcedSet(int forcedSet)
+		{
+			zCParser* par = zCParser::GetParser();
+			int range = 0;
+			par->GetParameter(range);
+
+			if (range == VanillaSetCount)
 			{
-				if (rule.resolvedGuild == npc->guild)
-				{
-					if (rule.set == UseVanillaRandom)
-						return false;
-
-					outSet = rule.set;
-					return true;
-				}
+				par->SetReturn(forcedSet);
 			}
-
-			return false;
+			else
+			{
+				// Scripts were modified (different number of sets) --
+				// keep the random behaviour.
+				par->SetReturn(range > 0 ? static_cast<int>(GetTickCount() % static_cast<DWORD>(range)) : 0);
+			}
 		}
 
 		int __cdecl Hlp_Random_Hooked()
@@ -235,21 +291,27 @@ namespace GOTHIC_NAMESPACE
 					int forcedSet = 0;
 					if (TryGetForcedSet(ctx.npc, forcedSet))
 					{
-						zCParser* par = zCParser::GetParser();
-						int range = 0;
-						par->GetParameter(range);
+						ReturnForcedSet(forcedSet);
+						return 0;
+					}
 
-						if (range == VanillaSetCount)
-						{
-							par->SetReturn(forcedSet);
-						}
-						else
-						{
-							// Scripts were modified (different number of sets) --
-							// keep the random behaviour.
-							par->SetReturn(range > 0 ? static_cast<int>(GetTickCount() % static_cast<DWORD>(range)) : 0);
-						}
+					return OriginalHlpRandom ? OriginalHlpRandom() : 0;
+				}
+			}
 
+			// slf was cleared by Npc_ClearInventory; it is non-zero again only
+			// once B_CreateAmbientInv has been entered.
+			if (TraderArmed && SlfSymbol && SlfSymbol->offset != 0)
+			{
+				TraderArmed = false;
+
+				if (TraderSymbol && TraderSymbol->offset == SlfSymbol->offset)
+				{
+					oCNpc* npc = reinterpret_cast<oCNpc*>(SlfSymbol->offset);
+					int forcedSet = 0;
+					if (TryGetForcedTraderSet(npc, forcedSet))
+					{
+						ReturnForcedSet(forcedSet);
 						return 0;
 					}
 				}
@@ -258,20 +320,46 @@ namespace GOTHIC_NAMESPACE
 			return OriginalHlpRandom ? OriginalHlpRandom() : 0;
 		}
 
-		static void EnsureHlpRandomHooked()
+		int __cdecl Npc_ClearInventory_Hooked()
 		{
-			zCPar_Symbol* sym = parser->GetSymbol("HLP_RANDOM");
+			// B_ClearDeadTrader: Npc_ClearInventory(Trader); B_CreateAmbientInv(Trader);
+			if (Enabled && TraderDeathInv && SlfSymbol && TraderSymbol)
+			{
+				SlfSymbol->offset = 0;
+				TraderArmed = true;
+			}
+
+			return OriginalNpcClearInventory ? OriginalNpcClearInventory() : 0;
+		}
+
+		static bool HookExternal(const char* name, ExternalFunc hook, ExternalFunc& original)
+		{
+			zCPar_Symbol* sym = parser->GetSymbol(name);
 			if (!sym)
-				return;
+				return false;
 
 			int current = sym->single_intdata;
-			int ours = reinterpret_cast<int>(&Hlp_Random_Hooked);
+			int ours = reinterpret_cast<int>(hook);
 			if (current == 0 || current == ours)
-				return;
+				return false;
 
-			OriginalHlpRandom = reinterpret_cast<ExternalFunc>(current);
+			original = reinterpret_cast<ExternalFunc>(current);
 			sym->single_intdata = ours;
-			ResolveGuildValues();
+			return true;
+		}
+
+		static void EnsureHlpRandomHooked()
+		{
+			bool changed = HookExternal("HLP_RANDOM", &Hlp_Random_Hooked, OriginalHlpRandom);
+			changed |= HookExternal("NPC_CLEARINVENTORY", &Npc_ClearInventory_Hooked, OriginalNpcClearInventory);
+
+			if (changed || !SlfSymbol)
+			{
+				SlfSymbol = parser->GetSymbol("B_CREATEAMBIENTINV.SLF");
+				TraderSymbol = parser->GetSymbol("B_CLEARDEADTRADER.TRADER");
+				TraderArmed = false;
+				ResolveGuildValues();
+			}
 		}
 	}
 
@@ -287,7 +375,7 @@ namespace GOTHIC_NAMESPACE
 		LoadSettings();
 		EnsureHlpRandomHooked();
 
-		zCPar_Symbol* slf = parser->GetSymbol("B_CREATEAMBIENTINV.SLF");
+		zCPar_Symbol* slf = SlfSymbol;
 		int savedSlf = 0;
 		if (slf)
 		{
