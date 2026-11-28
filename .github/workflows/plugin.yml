@@ -57,33 +57,39 @@ jobs:
           cmake . --preset G2A-Release -DPROJECT_VERSION="${{ env.PROJECT_VERSION }}"
           cmake --build --preset G2A-Release
 
-      - name: Find plugin
+      - name: Build release package
         run: |
-          # Find VDF first, fallback to DLL
-          $plugin_path = Get-ChildItem -Recurse -Include *.vdf, *.dll -File |
-            Sort-Object { $_.Extension -eq ".vdf" } -Descending |
+          $vdf = Get-ChildItem -Recurse -Path out/build/G2A-Release -Filter "zFixedAmbientInv.vdf" -File |
             Select-Object -First 1 -ExpandProperty FullName
+          if (-not $vdf) { throw "zFixedAmbientInv.vdf not found" }
+          echo "Found VDF: $vdf"
 
-          echo "Found plugin path: $plugin_path"
+          $pkg = "package_out/zFixedAmbientInv"
+          New-Item -ItemType Directory -Force -Path "$pkg/Data" | Out-Null
+          Copy-Item $vdf "$pkg/Data/"
+          Copy-Item package/CZYTAJ_MNIE.txt "$pkg/"
+          Copy-Item package/Gothic.ini.przyklad.txt "$pkg/"
 
-          # Normalize path
-          $root = (Resolve-Path ".").Path + "\"
-          $plugin_path = $plugin_path.Replace($root, "")
-          $plugin_path = $plugin_path.Replace("\", "/")
+          $zip = "package_out/zFixedAmbientInv-${{ env.PROJECT_VERSION }}.zip"
+          Compress-Archive -Path "$pkg/*" -DestinationPath $zip -Force
+          Copy-Item $vdf "package_out/zFixedAmbientInv.vdf"
+          Get-ChildItem -Recurse package_out | Select-Object FullName, Length
 
-          echo "plugin_path=$plugin_path" >> $env:GITHUB_ENV
+          echo "zip_path=$zip" >> $env:GITHUB_ENV
 
-      - name: Upload plugin as artifact
-        if: ${{ !(github.ref_type == 'tag' || inputs.create_release) }}
+      - name: Upload package as artifact
         uses: actions/upload-artifact@v7
         with:
-          name: plugin-${{ env.PROJECT_VERSION }}
-          path: ${{ env.plugin_path }}
+          name: zFixedAmbientInv-${{ env.PROJECT_VERSION }}
+          path: package_out/zFixedAmbientInv/
 
       - name: Release Plugin
         if: ${{ github.ref_type == 'tag' || inputs.create_release }}
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.PROJECT_VERSION }}
+          name: zFixedAmbientInv ${{ env.PROJECT_VERSION }}
           body_path: CHANGELOG.md
-          files: ${{ env.plugin_path }}
+          files: |
+            ${{ env.zip_path }}
+            package_out/zFixedAmbientInv.vdf
