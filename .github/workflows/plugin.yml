@@ -68,7 +68,6 @@ jobs:
           New-Item -ItemType Directory -Force -Path "$pkg/Data" | Out-Null
           Copy-Item $vdf "$pkg/Data/"
           Copy-Item package/CZYTAJ_MNIE.txt "$pkg/"
-          Copy-Item package/Gothic.ini.przyklad.txt "$pkg/"
 
           $zip = "package_out/zFixedAmbientInv-${{ env.PROJECT_VERSION }}.zip"
           Compress-Archive -Path "$pkg/*" -DestinationPath $zip -Force

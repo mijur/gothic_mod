@@ -1,28 +1,36 @@
-zFixedAmbientInv - plugin Union 1.0m
+zFixedAmbientInv 1.0.4 - plugin Union 1.0m
 Gothic II: Noc Kruka (polska wersja Steam)
 =============================================
 
 CO ROBI
 -------
-Losowy ekwipunek NPC tworzony przy PIERWSZYM tworzeniu światów
-NEWWORLD.ZEN (Khorinis), OLDWORLD.ZEN (Górnicza Dolina),
-ADDONWORLD.ZEN (Jarkendar) i DRAGONISLAND.ZEN
-(Wyspa Smoków) jest zawsze tym samym zestawem:
+Losowy ekwipunek NPC (skrypt B_CreateAmbientInv) jest zawsze tym samym
+zestawem dla danej gildii:
 
-  Obywatele         - jabłko, ser, esencja lecznicza, 11 złota
-  Farmerzy          - jabłko, ser, esencja lecznicza, 17 złota
-  Nowicjusze        - 3x jabłko, 2x ser, 2x piwo, siarka
-  Najemnicy         - smażone mięso, ciemny grzyb, 17 złota
-  Magowie Ognia     - roślina lecznicza, ciemny grzyb, ognista pokrzywa, 39 złota
-  Strażnicy Miejscy - ciemny grzyb, kiełbasa, 30 złota
-  Łowcy Smoków      - ekstrakt leczniczy, 2x gin, wino, 46 złota
-  Paladyni          - szynka, 2x ognista pokrzywa, siarka, goblinie jagody, 23 złota
-  Skazańcy          - jabłko
-  Piraci            - jabłko, 2x grog prawdziwego marynarza, 12 złota,
-                      3x łodyga bagiennego ziela
-  Bandyci           - jabłko, 2x gin, bryłka złota, 3x łodyga bagiennego ziela
+  Obywatele           - jabłko, ser, esencja lecznicza, 11 złota
+  Farmerzy            - jabłko, ser, esencja lecznicza, 17 złota
+  Nowicjusze          - 3x jabłko, 2x ser, 2x piwo, siarka
+  Najemnicy           - smażone mięso, ciemny grzyb, 17 złota
+  Magowie Ognia       - roślina lecznicza, ciemny grzyb, ognista pokrzywa, 39 złota
+  Strażnicy Miejscy   - ciemny grzyb, kiełbasa, 30 złota
+  Łowcy Smoków        - ekstrakt leczniczy, 2x gin, wino, 46 złota
+  Paladyni            - szynka, 2x ognista pokrzywa, siarka, goblinie jagody, 23 złota
+  Skazańcy            - jabłko
+  Piraci              - jabłko, 2x grog prawdziwego marynarza, 12 złota,
+                        3x łodyga bagiennego ziela
+  Bandyci             - jabłko, 2x gin, bryłka złota, 3x łodyga bagiennego ziela
+  Bez przynależności  - jabłko, ser, esencja lecznicza, 17 złota
 
-Pozostałe gildie (np. Magowie Wody) losują ekwipunek jak w oryginale.
+Działa we wszystkich światach (Khorinis, Górnicza Dolina, Jarkendar, Irdorath)
+i za każdym razem, gdy gra losuje ten ekwipunek:
+  - przy tworzeniu NPC,
+  - gdy handlarz (np. Isgaroth, Karras, Bosper, Bennet, Fisk) zostanie
+    ogłuszony lub zabity - gra czyści wtedy jego towar i losuje ekwipunek
+    od nowa; dostaje on zestaw swojej gildii.
+
+Pozostałe gildie (np. Magowie Wody) losują jak w oryginale.
+NPC, którym gra w ogóle nie tworzy losowego ekwipunku (np. większość piratów
+Grega), nic nie dostają - tak jak w oryginale.
 
 WYMAGANIA
 ---------
@@ -34,19 +42,19 @@ INSTALACJA
 1. Skopiuj plik  Data\zFixedAmbientInv.vdf  z tej paczki do katalogu
    ...\Gothic II\Data\
    (Steam: ...\steamapps\common\Gothic II\Data\)
-2. Uruchom grę i rozpocznij NOWĄ GRĘ.
-   Zapisy, w których dany świat został już utworzony, nie zmienią się.
-   Jarkendar i Wyspa Smoków zostaną utworzone z nowym ekwipunkiem przy
-   pierwszym wejściu, także w trwającej grze, jeśli jeszcze w nich nie byłeś.
+2. Rozpocznij NOWĄ GRĘ. NPC zapisani już w starym zapisie nie zmienią
+   ekwipunku.
 
-DEINSTALACJA
-------------
+Jeśli miałeś wcześniejszą wersję, usuń stary plik zFixedAmbientInv.vdf
+(nowy go zastępuje). Stare wpisy w Gothic.ini (Worlds, Set_..., TraderDeathInv,
+AddMissingInv, OnlyWorldStartup) nie są już używane - można je usunąć.
+
+WYŁĄCZENIE / DEINSTALACJA
+-------------------------
 Usuń plik  Gothic II\Data\zFixedAmbientInv.vdf
+albo w  Gothic II\System\Gothic.ini  ustaw:
 
-KONFIGURACJA (opcjonalnie)
---------------------------
-Ustawienia znajdują się w  Gothic II\System\Gothic.ini  w sekcji
-[ZFIXEDAMBIENTINV] (dodawane automatycznie po pierwszym uruchomieniu).
-Opis wszystkich opcji: plik Gothic.ini.przyklad.txt
+  [ZFIXEDAMBIENTINV]
+  Enabled=0
 
 Kod źródłowy: https://github.com/mijur/gothic_mod
