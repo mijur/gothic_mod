@@ -4,9 +4,10 @@ Gothic II: Noc Kruka (polska wersja Steam)
 
 CO ROBI
 -------
-Losowy ekwipunek NPC tworzony przy PIERWSZYM tworzeniu każdego świata:
-NEWWORLD.ZEN (Khorinis), OLDWORLD.ZEN (Górnicza Dolina), ADDONWORLD.ZEN
-(Jarkendar) i DRAGONISLAND.ZEN (Wyspa Smoków) jest zawsze tym samym zestawem:
+Losowy ekwipunek NPC tworzony przy PIERWSZYM tworzeniu światów
+NEWWORLD.ZEN (Khorinis), OLDWORLD.ZEN (Górnicza Dolina),
+ADDONWORLD.ZEN (Jarkendar) i DRAGONISLAND.ZEN
+(Wyspa Smoków) jest zawsze tym samym zestawem:
 
   Obywatele         - jabłko, ser, esencja lecznicza, 11 złota
   Farmerzy          - jabłko, ser, esencja lecznicza, 17 złota
@@ -21,14 +22,7 @@ NEWWORLD.ZEN (Khorinis), OLDWORLD.ZEN (Górnicza Dolina), ADDONWORLD.ZEN
                       3x łodyga bagiennego ziela
   Bandyci           - jabłko, 2x gin, bryłka złota, 3x łodyga bagiennego ziela
 
-Piraci, którym gra w ogóle nie tworzy ekwipunku (większość załogi Grega),
-też dostają zestaw piratów. Inne gildie można dodać opcją AddMissingInv.
-
-Handlarze (np. Isgaroth, Karras, Gorax, Bosper, Bennet, Fisk) po pierwszym
-ogłuszeniu lub śmierci dostają zestaw swojej gildii (gra czyści wtedy ich
-towar i losuje ekwipunek od nowa - plugin wymusza i ten wynik).
-
-Pozostałe gildie (np. Magowie Wody, poszukiwacze) losują jak w oryginale.
+Pozostałe gildie (np. Magowie Wody) losują ekwipunek jak w oryginale.
 
 WYMAGANIA
 ---------

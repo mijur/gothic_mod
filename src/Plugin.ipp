@@ -21,20 +21,6 @@
 // oCNpc::InitByScript) and returns the index of the set chosen by the user,
 // so the game itself creates exactly that set. Every other Hlp_Random call
 // in the game is passed through to the original engine function untouched.
-//
-// Traders (e.g. Isgaroth, Karras, Gorax, Bosper, Bennet, Fisk ...) get their
-// whole inventory replaced when they are knocked out or killed:
-//
-//     func void B_ClearDeadTrader(var C_Npc Trader)
-//     {
-//         Npc_ClearInventory(Trader);
-//         if (Trader.aivar[AIV_VictoryXPGiven] == FALSE) { B_CreateAmbientInv(Trader); };
-//         ...
-//     };
-//
-// The external Npc_ClearInventory is wrapped as well: it arms a one-shot
-// context, and if B_CreateAmbientInv is entered next for the same NPC that is
-// B_ClearDeadTrader.Trader, its Hlp_Random(7) is forced too (TraderDeathInv).
 
 #include <string>
 #include <vector>
@@ -60,34 +46,33 @@ namespace GOTHIC_NAMESPACE
 			int defaultSet;            // InventorySet chosen by default
 			int resolvedGuild;
 			int set;
-			bool addMissing;           // AddMissingInv: create the set if the NPC never calls B_CreateAmbientInv
 		};
 
 		// Default sets (indices of the branches in B_CreateAmbientInv_<GUILD>):
 		static GuildRule Rules[] =
 		{
 			// Obywatele:        ItFo_Apple, ItFo_Cheese, ItPo_Health_01, 11x ItMi_Gold
-			{ "GIL_VLK",   3, "Set_VLK",  6, -1, 6, false },
+			{ "GIL_VLK",   3, "Set_VLK",  6, -1, 6 },
 			// Farmerzy:         ItFo_Apple, ItFo_Cheese, ItPo_Health_01, 17x ItMi_Gold
-			{ "GIL_BAU",   8, "Set_BAU",  3, -1, 3, false },
+			{ "GIL_BAU",   8, "Set_BAU",  3, -1, 3 },
 			// Nowicjusze:       3x ItFo_Apple, 2x ItFo_Cheese, 2x ItFo_Beer, ItMi_Sulfur
-			{ "GIL_NOV",   5, "Set_NOV",  3, -1, 3, false },
+			{ "GIL_NOV",   5, "Set_NOV",  3, -1, 3 },
 			// Najemnicy:        ItFoMutton, ItPl_Mushroom_01, 17x ItMi_Gold
-			{ "GIL_SLD",   7, "Set_SLD",  1, -1, 1, false },
+			{ "GIL_SLD",   7, "Set_SLD",  1, -1, 1 },
 			// Magowie Ognia:    ItPl_Health_Herb_01, ItPl_Mushroom_01, ItPl_Mana_Herb_01, 39x ItMi_Gold
-			{ "GIL_KDF",   4, "Set_KDF",  5, -1, 5, false },
+			{ "GIL_KDF",   4, "Set_KDF",  5, -1, 5 },
 			// Straz Miejska:    ItPl_Mushroom_01, ItFo_Sausage, 30x ItMi_Gold
-			{ "GIL_MIL",   2, "Set_MIL",  4, -1, 4, false },
+			{ "GIL_MIL",   2, "Set_MIL",  4, -1, 4 },
 			// Lowcy Smokow:     ItPo_Health_02, 2x ItFo_Booze, ItFo_Wine, 46x ItMi_Gold
-			{ "GIL_DJG",   6, "Set_DJG",  6, -1, 6, false },
+			{ "GIL_DJG",   6, "Set_DJG",  6, -1, 6 },
 			// Paladyni:         ItFo_Bacon, 2x ItPl_Mana_Herb_01, ItMi_Sulfur, ItPl_Dex_Herb_01, 23x ItMi_Gold
-			{ "GIL_PAL",   1, "Set_PAL",  3, -1, 3, false },
+			{ "GIL_PAL",   1, "Set_PAL",  3, -1, 3 },
 			// Skazancy:         ItFo_Apple
-			{ "GIL_STRF", 10, "Set_STRF", 2, -1, 2, false },
+			{ "GIL_STRF", 10, "Set_STRF", 2, -1, 2 },
 			// Piraci:           ItFo_Apple, 2x ItFo_Addon_Grog, 12x ItMi_Gold, 3x ItMi_Joint
-			{ "GIL_PIR",  13, "Set_PIR",  2, -1, 2, false },
+			{ "GIL_PIR",  13, "Set_PIR",  2, -1, 2 },
 			// Bandyci:          ItFo_Apple, 2x ItFo_Booze, ItMi_GoldNugget_Addon, 3x ItMi_Joint
-			{ "GIL_BDT",   9, "Set_BDT",  2, -1, 2, false },
+			{ "GIL_BDT",   9, "Set_BDT",  2, -1, 2 },
 		};
 
 		struct NpcContext
@@ -98,10 +83,6 @@ namespace GOTHIC_NAMESPACE
 		};
 
 		static ExternalFunc OriginalHlpRandom = nullptr;
-		static ExternalFunc OriginalNpcClearInventory = nullptr;
-		static zCPar_Symbol* SlfSymbol = nullptr;     // B_CREATEAMBIENTINV.SLF
-		static zCPar_Symbol* TraderSymbol = nullptr;  // B_CLEARDEADTRADER.TRADER
-		static bool TraderArmed = false;
 		static std::vector<NpcContext> NpcStack;
 		static int StartupDepth = 0;
 		static bool StartupWorldAllowed = false;
@@ -109,13 +90,7 @@ namespace GOTHIC_NAMESPACE
 		static bool SettingsLoaded = false;
 		static bool Enabled = true;
 		static bool OnlyWorldStartup = true;
-		static bool TraderDeathInv = true;
-		static zCPar_Symbol* SelfSymbol = nullptr;    // global SELF
 		static std::vector<std::string> AllowedWorlds;
-		static bool AllWorlds = true;
-
-		// Default of version 1.0.0 (written into Gothic.ini on first run).
-		constexpr const char* LegacyDefaultWorlds = "NEWWORLD.ZEN,ADDONWORLD.ZEN,DRAGONISLAND.ZEN";
 
 		static std::string ToUpper(std::string s)
 		{
@@ -149,50 +124,36 @@ namespace GOTHIC_NAMESPACE
 
 			Enabled = zoptions->ReadBool(IniSection, "Enabled", 1) != 0;
 			OnlyWorldStartup = zoptions->ReadBool(IniSection, "OnlyWorldStartup", 1) != 0;
-			TraderDeathInv = zoptions->ReadBool(IniSection, "TraderDeathInv", 1) != 0;
 
-			// "*" = every world (NEWWORLD, OLDWORLD, ADDONWORLD, DRAGONISLAND, mod worlds)
-			zSTRING worlds = zoptions->ReadString(IniSection, "Worlds", "*");
+			const char* defaultWorlds = "NEWWORLD.ZEN,OLDWORLD.ZEN,ADDONWORLD.ZEN,DRAGONISLAND.ZEN";
+			zSTRING worlds = zoptions->ReadString(IniSection, "Worlds", defaultWorlds);
 			std::string list = ToUpper(Trim(worlds.ToChar()));
 
-			// Upgrade the unchanged 1.0.0 default to all worlds.
-			if (list == LegacyDefaultWorlds)
+			// Values written to Gothic.ini by earlier builds (1.0.0: three worlds,
+			// 1.0.1/1.0.2: "*") are replaced with the current default.
+			if (list == "NEWWORLD.ZEN,ADDONWORLD.ZEN,DRAGONISLAND.ZEN" || list == "*")
 			{
-				list = "*";
-				zoptions->WriteString(IniSection, "Worlds", zSTRING("*"), 0);
+				list = defaultWorlds;
+				zoptions->WriteString(IniSection, "Worlds", zSTRING(defaultWorlds), 0);
 			}
 
-			AllWorlds = false;
 			AllowedWorlds.clear();
 			size_t start = 0;
 			while (start <= list.size())
 			{
 				size_t comma = list.find_first_of(",;", start);
 				std::string item = Trim(list.substr(start, comma == std::string::npos ? std::string::npos : comma - start));
-				if (item == "*")
-					AllWorlds = true;
-				else if (!item.empty())
+				if (!item.empty())
 					AllowedWorlds.push_back(BaseName(item));
 				if (comma == std::string::npos)
 					break;
 				start = comma + 1;
 			}
 
-			// Guilds (e.g. PIR,KDF,VLK or *) whose NPCs get the set even when their
-			// script never calls B_CreateAmbientInv (most of Greg's pirates, Pyrokar, ...).
-			zSTRING addMissing = zoptions->ReadString(IniSection, "AddMissingInv", "PIR");
-			std::string addList = "," + ToUpper(addMissing.ToChar()) + ",";
-			for (char& c : addList)
-				if (c == ';' || c == ' ' || c == '\t') c = ',';
-			bool addAll = addList.find(",*,") != std::string::npos;
-
 			for (GuildRule& rule : Rules)
 			{
 				int value = zoptions->ReadInt(IniSection, rule.iniKey, rule.defaultSet);
 				rule.set = (value >= 0 && value < VanillaSetCount) ? value : UseVanillaRandom;
-
-				std::string key = std::string(",") + (rule.iniKey + 4) + ","; // "Set_PIR" -> ",PIR,"
-				rule.addMissing = addAll || addList.find(key) != std::string::npos;
 			}
 		}
 
@@ -217,9 +178,6 @@ namespace GOTHIC_NAMESPACE
 			if (!world)
 				return false;
 
-			if (AllWorlds)
-				return true;
-
 			std::string name = ToUpper(BaseName(world->GetWorldFilename().ToChar()));
 			for (const std::string& allowed : AllowedWorlds)
 			{
@@ -235,28 +193,6 @@ namespace GOTHIC_NAMESPACE
 			return StartupDepth > 0 || (ogame && ogame->inScriptStartup);
 		}
 
-		static const GuildRule* FindRule(oCNpc* npc)
-		{
-			for (const GuildRule& rule : Rules)
-			{
-				if (rule.resolvedGuild == npc->guild)
-					return &rule;
-			}
-
-			return nullptr;
-		}
-
-		static bool GetGuildSet(oCNpc* npc, int& outSet)
-		{
-			const GuildRule* rule = FindRule(npc);
-			if (!rule || rule->set == UseVanillaRandom)
-				return false;
-
-			outSet = rule->set;
-			return true;
-		}
-
-		// B_CreateAmbientInv called from oCNpc::InitByScript (NPC creation)
 		static bool TryGetForcedSet(oCNpc* npc, int& outSet)
 		{
 			if (!Enabled || !npc)
@@ -276,37 +212,19 @@ namespace GOTHIC_NAMESPACE
 				return false;
 			}
 
-			return GetGuildSet(npc, outSet);
-		}
-
-		// B_CreateAmbientInv called from B_ClearDeadTrader (trader knocked out / killed)
-		static bool TryGetForcedTraderSet(oCNpc* npc, int& outSet)
-		{
-			if (!Enabled || !TraderDeathInv || !npc)
-				return false;
-
-			if (!IsCurrentWorldAllowed())
-				return false;
-
-			return GetGuildSet(npc, outSet);
-		}
-
-		static void ReturnForcedSet(int forcedSet)
-		{
-			zCParser* par = zCParser::GetParser();
-			int range = 0;
-			par->GetParameter(range);
-
-			if (range == VanillaSetCount)
+			for (const GuildRule& rule : Rules)
 			{
-				par->SetReturn(forcedSet);
+				if (rule.resolvedGuild == npc->guild)
+				{
+					if (rule.set == UseVanillaRandom)
+						return false;
+
+					outSet = rule.set;
+					return true;
+				}
 			}
-			else
-			{
-				// Scripts were modified (different number of sets) --
-				// keep the random behaviour.
-				par->SetReturn(range > 0 ? static_cast<int>(GetTickCount() % static_cast<DWORD>(range)) : 0);
-			}
+
+			return false;
 		}
 
 		int __cdecl Hlp_Random_Hooked()
@@ -326,27 +244,21 @@ namespace GOTHIC_NAMESPACE
 					int forcedSet = 0;
 					if (TryGetForcedSet(ctx.npc, forcedSet))
 					{
-						ReturnForcedSet(forcedSet);
-						return 0;
-					}
+						zCParser* par = zCParser::GetParser();
+						int range = 0;
+						par->GetParameter(range);
 
-					return OriginalHlpRandom ? OriginalHlpRandom() : 0;
-				}
-			}
+						if (range == VanillaSetCount)
+						{
+							par->SetReturn(forcedSet);
+						}
+						else
+						{
+							// Scripts were modified (different number of sets) --
+							// keep the random behaviour.
+							par->SetReturn(range > 0 ? static_cast<int>(GetTickCount() % static_cast<DWORD>(range)) : 0);
+						}
 
-			// slf was cleared by Npc_ClearInventory; it is non-zero again only
-			// once B_CreateAmbientInv has been entered.
-			if (TraderArmed && SlfSymbol && SlfSymbol->offset != 0)
-			{
-				TraderArmed = false;
-
-				if (TraderSymbol && TraderSymbol->offset == SlfSymbol->offset)
-				{
-					oCNpc* npc = reinterpret_cast<oCNpc*>(SlfSymbol->offset);
-					int forcedSet = 0;
-					if (TryGetForcedTraderSet(npc, forcedSet))
-					{
-						ReturnForcedSet(forcedSet);
 						return 0;
 					}
 				}
@@ -355,73 +267,20 @@ namespace GOTHIC_NAMESPACE
 			return OriginalHlpRandom ? OriginalHlpRandom() : 0;
 		}
 
-		int __cdecl Npc_ClearInventory_Hooked()
-		{
-			// B_ClearDeadTrader: Npc_ClearInventory(Trader); B_CreateAmbientInv(Trader);
-			if (Enabled && TraderDeathInv && SlfSymbol && TraderSymbol)
-			{
-				SlfSymbol->offset = 0;
-				TraderArmed = true;
-			}
-
-			return OriginalNpcClearInventory ? OriginalNpcClearInventory() : 0;
-		}
-
-		static bool HookExternal(const char* name, ExternalFunc hook, ExternalFunc& original)
-		{
-			zCPar_Symbol* sym = parser->GetSymbol(name);
-			if (!sym)
-				return false;
-
-			int current = sym->single_intdata;
-			int ours = reinterpret_cast<int>(hook);
-			if (current == 0 || current == ours)
-				return false;
-
-			original = reinterpret_cast<ExternalFunc>(current);
-			sym->single_intdata = ours;
-			return true;
-		}
-
 		static void EnsureHlpRandomHooked()
 		{
-			bool changed = HookExternal("HLP_RANDOM", &Hlp_Random_Hooked, OriginalHlpRandom);
-			changed |= HookExternal("NPC_CLEARINVENTORY", &Npc_ClearInventory_Hooked, OriginalNpcClearInventory);
-
-			if (changed || !SlfSymbol)
-			{
-				SlfSymbol = parser->GetSymbol("B_CREATEAMBIENTINV.SLF");
-				SelfSymbol = parser->GetSymbol("SELF");
-				TraderSymbol = parser->GetSymbol("B_CLEARDEADTRADER.TRADER");
-				TraderArmed = false;
-				ResolveGuildValues();
-			}
-		}
-	}
-
-	namespace FixedAmbientInv
-	{
-		// NPC instance finished without calling B_CreateAmbientInv: run the
-		// guild's B_CreateAmbientInv_<GUILD>(set) ourselves (it fills SELF).
-		static void AddMissingAmbientInv(oCNpc* npc)
-		{
-			const GuildRule* rule = FindRule(npc);
-			if (!rule || !rule->addMissing || !SelfSymbol)
+			zCPar_Symbol* sym = parser->GetSymbol("HLP_RANDOM");
+			if (!sym)
 				return;
 
-			int set = 0;
-			if (!TryGetForcedSet(npc, set))
+			int current = sym->single_intdata;
+			int ours = reinterpret_cast<int>(&Hlp_Random_Hooked);
+			if (current == 0 || current == ours)
 				return;
 
-			std::string funcName = std::string("B_CREATEAMBIENTINV_") + (rule->iniKey + 4);
-			int funcIndex = parser->GetIndex(funcName.c_str());
-			if (funcIndex < 0)
-				return;
-
-			int savedSelf = SelfSymbol->offset;
-			SelfSymbol->offset = reinterpret_cast<int>(npc);
-			parser->CallFunc(funcIndex, set);
-			SelfSymbol->offset = savedSelf;
+			OriginalHlpRandom = reinterpret_cast<ExternalFunc>(current);
+			sym->single_intdata = ours;
+			ResolveGuildValues();
 		}
 	}
 
@@ -437,7 +296,7 @@ namespace GOTHIC_NAMESPACE
 		LoadSettings();
 		EnsureHlpRandomHooked();
 
-		zCPar_Symbol* slf = SlfSymbol;
+		zCPar_Symbol* slf = parser->GetSymbol("B_CREATEAMBIENTINV.SLF");
 		int savedSlf = 0;
 		if (slf)
 		{
@@ -447,11 +306,7 @@ namespace GOTHIC_NAMESPACE
 
 		NpcStack.push_back({ self, slf, false });
 		Hook_oCNpc_InitByScript(self, vtable, instance, savegame);
-		bool ambientCalled = NpcStack.back().handled;
 		NpcStack.pop_back();
-
-		if (!ambientCalled && !savegame)
-			AddMissingAmbientInv(self);
 
 		// Leave the parameter as it would be in vanilla if it was not used.
 		if (slf && slf->offset == 0)
