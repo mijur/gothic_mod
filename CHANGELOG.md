@@ -1,10 +1,15 @@
+# zFixedAmbientInv 1.0.5
+
+## Co nowego
+- Nowy zestaw dla **Mieszkańców** (`GIL_OUT`): jabłko, ser, esencja lecznicza, 17 złota.
+
 # zFixedAmbientInv 1.0.4
 
 Plugin Union 1.0m dla **Gothic II: Noc Kruka** (polska wersja Steam), napisany od nowa.
 
 Losowy ekwipunek NPC tworzony przez `B_CreateAmbientInv` jest zawsze wymuszonym zestawem
 gildii: obywatele, farmerzy, nowicjusze, najemnicy, Magowie Ognia, straż miejska,
-łowcy smoków, paladyni, skazańcy, piraci, bandyci oraz postacie bez przynależności.
+łowcy smoków, paladyni, skazańcy, piraci, bandyci, postacie bez przynależności oraz mieszkańcy.
 
 ## Co nowego
 - Działa przy **każdym** wywołaniu `B_CreateAmbientInv`: we wszystkich światach,
@@ -17,7 +22,7 @@ gildii: obywatele, farmerzy, nowicjusze, najemnicy, Magowie Ognia, straż miejsk
 - Uproszczona konfiguracja: tylko `Enabled` w sekcji `[ZFIXEDAMBIENTINV]` w `Gothic.ini`.
 
 ## Pobieranie
-- **zFixedAmbientInv-1.0.4.zip** – paczka z `Data\zFixedAmbientInv.vdf` i instrukcją `CZYTAJ_MNIE.txt`.
+- **zFixedAmbientInv-1.0.5.zip** – paczka z `Data\zFixedAmbientInv.vdf` i instrukcją `CZYTAJ_MNIE.txt`.
 - **zFixedAmbientInv.vdf** – sam plugin.
 
 ## Instalacja

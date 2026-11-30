@@ -1,6 +1,6 @@
 // This file is included separately for each engine version.
 //
-// zFixedAmbientInv 1.0.4
+// zFixedAmbientInv 1.0.5
 // ----------------------
 // Union 1.0m plugin for Gothic II: Noc Kruka (Gothic II Addon, Polish Steam version).
 //
@@ -13,7 +13,7 @@
 //         zufall = Hlp_Random(7);
 //         if (slf.guild == GIL_VLK) { B_CreateAmbientInv_VLK(zufall); }
 //         ...
-//         else { B_CreateAmbientInv_BAU(zufall); };   // GIL_NONE and others
+//         else { B_CreateAmbientInv_BAU(zufall); };   // GIL_NONE, GIL_OUT, ...
 //     };
 //
 // It is called from every NPC instance (NPC creation) and from
@@ -85,6 +85,9 @@ namespace GOTHIC_NAMESPACE
 			// Bez przynależności: B_CreateAmbientInv_BAU(3) =
 			//                     jabłko, ser, esencja lecznicza, 17 złota
 			{ "GIL_NONE",  0, 3, -1 },
+			// Mieszkańcy:         B_CreateAmbientInv_BAU(3) =
+			//                     jabłko, ser, esencja lecznicza, 17 złota
+			{ "GIL_OUT",  12, 3, -1 },
 		};
 
 		static ExternalFunc OriginalHlpRandom = nullptr;
@@ -129,7 +132,7 @@ namespace GOTHIC_NAMESPACE
 				}
 			}
 
-			// Guild without a chosen set (e.g. GIL_DMT, GIL_KDW, GIL_OUT): random.
+			// Guild without a chosen set (e.g. GIL_DMT, GIL_KDW): random.
 			return std::uniform_int_distribution<int>(0, SetCount - 1)(Rng);
 		}
 

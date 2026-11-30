@@ -1,4 +1,4 @@
-zFixedAmbientInv 1.0.4 - plugin Union 1.0m
+zFixedAmbientInv 1.0.5 - plugin Union 1.0m
 Gothic II: Noc Kruka (polska wersja Steam)
 =============================================
 
@@ -20,6 +20,7 @@ zestawem dla danej gildii:
                         3x łodyga bagiennego ziela
   Bandyci             - jabłko, 2x gin, bryłka złota, 3x łodyga bagiennego ziela
   Bez przynależności  - jabłko, ser, esencja lecznicza, 17 złota
+  Mieszkańcy          - jabłko, ser, esencja lecznicza, 17 złota
 
 Działa we wszystkich światach (Khorinis, Górnicza Dolina, Jarkendar, Irdorath)
 i za każdym razem, gdy gra losuje ten ekwipunek:

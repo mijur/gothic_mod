@@ -31,6 +31,7 @@ Na stronie wydania znajdziesz:
 | Piraci | `GIL_PIR` | `B_CreateAmbientInv_PIR(2)` | jabłko, 2× grog prawdziwego marynarza, 12 złota, 3× łodyga bagiennego ziela |
 | Bandyci | `GIL_BDT` | `B_CreateAmbientInv_BDT(2)` | jabłko, 2× gin, bryłka złota, 3× łodyga bagiennego ziela |
 | Bez przynależności | `GIL_NONE` | `B_CreateAmbientInv_BAU(3)` | jabłko, ser, esencja lecznicza, 17 złota |
+| Mieszkańcy | `GIL_OUT` | `B_CreateAmbientInv_BAU(3)` | jabłko, ser, esencja lecznicza, 17 złota |
 
 Pozostałe gildie (np. Magowie Wody `GIL_KDW`, poszukiwacze `GIL_DMT`) losują jak w oryginale.
 
@@ -104,4 +105,4 @@ cmake --build --preset G2A-Release
 
 Każdy push uruchamia workflow **Build Plugin** (GitHub Actions), który buduje paczkę jako
 artefakt. Wydanie: **Actions → Build Plugin → Run workflow**, podaj wersję (np. `1.0.4`,
-bez litery `v`) i zaznacz **Create release**.
+bez litery `v`, np. `1.0.5`) i zaznacz **Create release**.
