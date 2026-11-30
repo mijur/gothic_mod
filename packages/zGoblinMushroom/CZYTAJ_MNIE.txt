@@ -1,0 +1,43 @@
+zGoblinMushroom 1.0.0 - plugin Union 1.0m
+Gothic II: Noc Kruka (polska wersja Steam)
+=============================================
+
+CO ROBI
+-------
+Zwykły (zielony) goblin po śmierci zawsze zostawia:
+
+  1x ciemny grzyb
+
+W oryginale łup zwykłego goblina jest losowany w skrypcie B_GiveDeathInv:
+srebrny pierścień, ciemny grzyb, 5 złota, ryba, 2 złota albo nic.
+Plugin wymusza zawsze wynik "ciemny grzyb".
+
+Dotyczy zwykłych goblinów i młodych goblinów (Gobbo_Green, YGobbo_Green).
+Czarne gobliny, gobliny-wojownicy, szkielety goblinów i inne stworzenia
+losują łup jak w oryginale.
+
+Działa we wszystkich światach i również w trwającej grze - dla każdego
+goblina zabitego po zainstalowaniu pluginu.
+
+Plugin można używać razem z zFixedAmbientInv.
+
+WYMAGANIA
+---------
+- Gothic II: Noc Kruka (Steam, wersja 2.6)
+- Union 1.0m
+
+INSTALACJA
+----------
+Skopiuj plik  Data\zGoblinMushroom.vdf  z tej paczki do katalogu
+...\Gothic II\Data\
+(Steam: ...\steamapps\common\Gothic II\Data\)
+
+WYŁĄCZENIE / DEINSTALACJA
+-------------------------
+Usuń plik  Gothic II\Data\zGoblinMushroom.vdf
+albo w  Gothic II\System\Gothic.ini  ustaw:
+
+  [ZGOBLINMUSHROOM]
+  Enabled=0
+
+Kod źródłowy: https://github.com/mijur/gothic_mod

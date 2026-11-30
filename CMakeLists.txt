@@ -5,12 +5,23 @@ set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 
 set(PROJECT_VERSION "1.0.0.0" CACHE STRING "Project version")
 
+# Which plugin of this repository to build (src/<PLUGIN_NAME>/*.ipp).
+set(PLUGIN_NAME "zFixedAmbientInv" CACHE STRING "Plugin to build: zFixedAmbientInv or zGoblinMushroom")
+
+if (PLUGIN_NAME STREQUAL "zFixedAmbientInv")
+	set(PLUGIN_DESCRIPTION "Fixed ambient NPC inventory sets for Gothic II NotR")
+elseif (PLUGIN_NAME STREQUAL "zGoblinMushroom")
+	set(PLUGIN_DESCRIPTION "Green goblins always drop a dark mushroom in Gothic II NotR")
+else()
+	message(FATAL_ERROR "Unknown PLUGIN_NAME: ${PLUGIN_NAME}")
+endif()
+
 include(target_add_versioninfo)
 include(generate_ipp_translation_units)
 include(configure_msvc_wine_intellisense)
 
-project(zFixedAmbientInv
-	DESCRIPTION "Fixed ambient NPC inventory sets for Gothic II NotR"
+project(${PLUGIN_NAME}
+	DESCRIPTION "${PLUGIN_DESCRIPTION}"
 	VERSION ${PROJECT_VERSION}
 )
 
@@ -38,7 +49,7 @@ if (GENERATE_UNION_API_DLL AND NOT GENERATE_VDF)
 endif()
 
 file(GLOB_RECURSE IPP_FILES CONFIGURE_DEPENDS
-	"src/*.ipp"
+	"src/${PLUGIN_NAME}/*.ipp"
 )
 
 file(GLOB_RECURSE SRC CONFIGURE_DEPENDS

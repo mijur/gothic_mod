@@ -1,5 +1,12 @@
 name: "Build Plugin"
 
+# Builds every plugin of this repository (src/<plugin>, packages/<plugin>).
+#
+# - push to a branch:   builds all plugins, packages uploaded as artifacts
+# - push of a tag:      <plugin>-<version>, e.g. zGoblinMushroom-1.0.0 -> release of that plugin
+# - manual run:         choose the plugin; version from packages/<plugin>/VERSION
+#                       (or the "version" input), optionally create a release
+
 on:
   push:
     branches:
@@ -9,9 +16,18 @@ on:
 
   workflow_dispatch:
     inputs:
-      version:
-        description: "Plugin version"
+      plugin:
+        description: "Plugin"
         required: true
+        type: choice
+        options:
+          - zFixedAmbientInv
+          - zGoblinMushroom
+
+      version:
+        description: "Version (empty = packages/<plugin>/VERSION)"
+        required: false
+        default: ""
         type: string
 
       create_release:
@@ -27,68 +43,105 @@ jobs:
   plugin:
     runs-on: windows-latest
 
+    strategy:
+      fail-fast: false
+      matrix:
+        plugin:
+          - zFixedAmbientInv
+          - zGoblinMushroom
+
+    env:
+      PLUGIN: ${{ matrix.plugin }}
+
     steps:
+      - name: Select plugin
+        id: select
+        shell: pwsh
+        run: |
+          $build = "true"
+          if ("${{ github.event_name }}" -eq "workflow_dispatch" -and "${{ inputs.plugin }}" -ne $env:PLUGIN) {
+            $build = "false"
+          }
+          if ("${{ github.ref_type }}" -eq "tag" -and -not "${{ github.ref_name }}".StartsWith("$env:PLUGIN-")) {
+            $build = "false"
+          }
+          echo "Build $env:PLUGIN : $build"
+          echo "build=$build" >> $env:GITHUB_OUTPUT
+
       - name: Check out repository
+        if: steps.select.outputs.build == 'true'
         uses: actions/checkout@v7
         with:
           submodules: recursive
           lfs: true
 
       - name: Set up MSVC
+        if: steps.select.outputs.build == 'true'
         uses: ./.github/actions/msvc-dev-cmd
         with:
           arch: x86
 
       - name: Determine version
+        if: steps.select.outputs.build == 'true'
+        shell: pwsh
         run: |
-          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
-            $version = "${{ inputs.version }}"
-          } elseif ("${{ github.ref_type }}" -ne "tag") {
-            $version = "1.0.0.${{ github.run_number }}"
-          } else {
-            $version = "${{ github.ref_name }}"
+          $version = (Get-Content "packages/$env:PLUGIN/VERSION" -Raw).Trim()
+          $release = "false"
+
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $version = "${{ github.ref_name }}".Substring("$env:PLUGIN-".Length)
+            $release = "true"
+          } elseif ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            if ("${{ inputs.version }}" -ne "") { $version = "${{ inputs.version }}" }
+            if ("${{ inputs.create_release }}" -eq "true") { $release = "true" }
           }
 
           echo "PROJECT_VERSION=$version" >> $env:GITHUB_ENV
-          echo "Version: $version"
+          echo "RELEASE=$release" >> $env:GITHUB_ENV
+          echo "TAG_NAME=$env:PLUGIN-$version" >> $env:GITHUB_ENV
+          echo "$env:PLUGIN version: $version (release: $release)"
 
       - name: Compile plugin
+        if: steps.select.outputs.build == 'true'
         run: |
-          cmake . --preset G2A-Release -DPROJECT_VERSION="${{ env.PROJECT_VERSION }}"
-          cmake --build --preset G2A-Release
+          cmake . --preset G2A-Release -B "out/build/${{ env.PLUGIN }}" -DPLUGIN_NAME="${{ env.PLUGIN }}" -DPROJECT_VERSION="${{ env.PROJECT_VERSION }}"
+          cmake --build "out/build/${{ env.PLUGIN }}"
 
-      - name: Build release package
+      - name: Build package
+        if: steps.select.outputs.build == 'true'
+        shell: pwsh
         run: |
-          $vdf = Get-ChildItem -Recurse -Path out/build/G2A-Release -Filter "zFixedAmbientInv.vdf" -File |
+          $vdf = Get-ChildItem -Recurse -Path "out/build/$env:PLUGIN" -Filter "$env:PLUGIN.vdf" -File |
             Select-Object -First 1 -ExpandProperty FullName
-          if (-not $vdf) { throw "zFixedAmbientInv.vdf not found" }
+          if (-not $vdf) { throw "$env:PLUGIN.vdf not found" }
           echo "Found VDF: $vdf"
 
-          $pkg = "package_out/zFixedAmbientInv"
+          $pkg = "package_out/$env:PLUGIN"
           New-Item -ItemType Directory -Force -Path "$pkg/Data" | Out-Null
           Copy-Item $vdf "$pkg/Data/"
-          Copy-Item package/CZYTAJ_MNIE.txt "$pkg/"
+          Copy-Item "packages/$env:PLUGIN/CZYTAJ_MNIE.txt" "$pkg/"
 
-          $zip = "package_out/zFixedAmbientInv-${{ env.PROJECT_VERSION }}.zip"
+          $zip = "package_out/$env:PLUGIN-$env:PROJECT_VERSION.zip"
           Compress-Archive -Path "$pkg/*" -DestinationPath $zip -Force
-          Copy-Item $vdf "package_out/zFixedAmbientInv.vdf"
+          Copy-Item $vdf "package_out/$env:PLUGIN.vdf"
           Get-ChildItem -Recurse package_out | Select-Object FullName, Length
 
-          echo "zip_path=$zip" >> $env:GITHUB_ENV
+          echo "ZIP_PATH=$zip" >> $env:GITHUB_ENV
 
       - name: Upload package as artifact
+        if: steps.select.outputs.build == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: zFixedAmbientInv-${{ env.PROJECT_VERSION }}
-          path: package_out/zFixedAmbientInv/
+          name: ${{ env.PLUGIN }}-${{ env.PROJECT_VERSION }}
+          path: package_out/${{ env.PLUGIN }}/
 
-      - name: Release Plugin
-        if: ${{ github.ref_type == 'tag' || inputs.create_release }}
+      - name: Release plugin
+        if: steps.select.outputs.build == 'true' && env.RELEASE == 'true'
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: ${{ env.PROJECT_VERSION }}
-          name: zFixedAmbientInv ${{ env.PROJECT_VERSION }}
-          body_path: CHANGELOG.md
+          tag_name: ${{ env.TAG_NAME }}
+          name: ${{ env.PLUGIN }} ${{ env.PROJECT_VERSION }}
+          body_path: packages/${{ env.PLUGIN }}/CHANGELOG.md
           files: |
-            ${{ env.zip_path }}
-            package_out/zFixedAmbientInv.vdf
+            ${{ env.ZIP_PATH }}
+            package_out/${{ env.PLUGIN }}.vdf

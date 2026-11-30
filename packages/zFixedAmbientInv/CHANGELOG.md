@@ -1,3 +1,10 @@
+# zFixedAmbientInv 1.0.6
+
+## Co nowego
+- Poprawiona współpraca z innymi pluginami podpinającymi `Hlp_Random`
+  (np. **zGoblinMushroom** z tego samego repozytorium) – można ich używać jednocześnie.
+- Dokładniejsze wyszukiwanie losowania w kodzie skryptu `B_CreateAmbientInv`.
+
 # zFixedAmbientInv 1.0.5
 
 ## Co nowego
@@ -22,7 +29,7 @@ gildii: obywatele, farmerzy, nowicjusze, najemnicy, Magowie Ognia, straż miejsk
 - Uproszczona konfiguracja: tylko `Enabled` w sekcji `[ZFIXEDAMBIENTINV]` w `Gothic.ini`.
 
 ## Pobieranie
-- **zFixedAmbientInv-1.0.5.zip** – paczka z `Data\zFixedAmbientInv.vdf` i instrukcją `CZYTAJ_MNIE.txt`.
+- **zFixedAmbientInv-1.0.6.zip** – paczka z `Data\zFixedAmbientInv.vdf` i instrukcją `CZYTAJ_MNIE.txt`.
 - **zFixedAmbientInv.vdf** – sam plugin.
 
 ## Instalacja

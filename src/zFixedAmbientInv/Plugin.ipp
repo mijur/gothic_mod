@@ -1,6 +1,6 @@
 // This file is included separately for each engine version.
 //
-// zFixedAmbientInv 1.0.5
+// zFixedAmbientInv 1.0.6
 // ----------------------
 // Union 1.0m plugin for Gothic II: Noc Kruka (Gothic II Addon, Polish Steam version).
 //
@@ -48,7 +48,6 @@ namespace GOTHIC_NAMESPACE
 
 		constexpr int SetCount = 7;            // Hlp_Random(7) in vanilla
 		constexpr int Marker = 0x5A1F0007;     // replaces the constant 7 in B_CreateAmbientInv
-		constexpr int ScanBytes = 128;         // B_CreateAmbientInv starts with Hlp_Random(7)
 
 		struct GuildSet
 		{
@@ -91,6 +90,7 @@ namespace GOTHIC_NAMESPACE
 		};
 
 		static ExternalFunc OriginalHlpRandom = nullptr;
+		static zCPar_Symbol* HookedSymbol = nullptr;  // HLP_RANDOM symbol our wrapper is installed on
 		static zCPar_Symbol* SlfSymbol = nullptr;   // B_CREATEAMBIENTINV.SLF
 		static bool SettingsLoaded = false;
 		static bool Enabled = true;
@@ -169,27 +169,58 @@ namespace GOTHIC_NAMESPACE
 			return OriginalHlpRandom ? OriginalHlpRandom() : 0;
 		}
 
+		// Installs the wrapper once per symbol table. Other plugins may wrap
+		// Hlp_Random after us (e.g. zGoblinMushroom); we must never wrap again
+		// on top of them, or the two wrappers would call each other forever.
 		static bool InstallHlpRandomHook()
 		{
 			zCPar_Symbol* sym = parser->GetSymbol("HLP_RANDOM");
 			if (!sym)
 				return false;
 
-			const int ours = reinterpret_cast<int>(&Hlp_Random_Hooked);
-			const int current = sym->single_intdata;
-
-			if (current == ours)
+			if (sym == HookedSymbol)
 				return true;
 
+			const int current = sym->single_intdata;
 			if (current == 0)
 				return false;
 
 			OriginalHlpRandom = reinterpret_cast<ExternalFunc>(current);
-			sym->single_intdata = ours;
+			sym->single_intdata = reinterpret_cast<int>(&Hlp_Random_Hooked);
+			HookedSymbol = sym;
 
 			SlfSymbol = parser->GetSymbol("B_CREATEAMBIENTINV.SLF");
 			ResolveGuilds();
 			return true;
+		}
+
+		// End of a script function's bytecode: start of the next function,
+		// prototype or instance in the code stack.
+		static unsigned char* FunctionCodeEnd(int start)
+		{
+			unsigned char* base = parser->stack.stack;
+			int end = -1;
+
+			const int count = parser->symtab.table.GetNum();
+			for (int i = 0; i < count; i++)
+			{
+				zCPar_Symbol* sym = parser->symtab.table[i];
+				if (!sym || (sym->flags & zPAR_FLAG_EXTERNAL))
+					continue;
+
+				if (sym->type != zPAR_TYPE_FUNC && sym->type != zPAR_TYPE_PROTOTYPE && sym->type != zPAR_TYPE_INSTANCE)
+					continue;
+
+				const int pos = sym->single_intdata;
+				if (pos > start && (end < 0 || pos < end))
+					end = pos;
+			}
+
+			if (end > start)
+				return base + end;
+
+			unsigned char* last = parser->stack.stacklast;
+			return (last && last > base + start) ? last : base + start + 256;
 		}
 
 		// Replaces "PUSHINT 7; CALLEXTERN Hlp_Random" in B_CreateAmbientInv
@@ -197,23 +228,19 @@ namespace GOTHIC_NAMESPACE
 		static void PatchCreateAmbientInv()
 		{
 			zCPar_Symbol* func = parser->GetSymbol("B_CREATEAMBIENTINV");
-			int hlpIndex = parser->GetIndex("HLP_RANDOM");
-			if (!func || hlpIndex < 0 || func->type != zPAR_TYPE_FUNC)
+			const int hlpIndex = parser->GetIndex("HLP_RANDOM");
+			if (!func || hlpIndex < 0 || func->type != zPAR_TYPE_FUNC || (func->flags & zPAR_FLAG_EXTERNAL))
 				return;
 
 			unsigned char* base = parser->stack.stack;
-			unsigned char* last = parser->stack.stacklast;
 			if (!base || func->single_intdata < 0)
 				return;
 
 			unsigned char* code = base + func->single_intdata;
+			unsigned char* end = FunctionCodeEnd(func->single_intdata);
 
-			for (int i = 0; i < ScanBytes; i++)
+			for (unsigned char* p = code; p + 10 <= end; p++)
 			{
-				unsigned char* p = code + i;
-				if (last && last > base && p + 10 > last)
-					break;
-
 				if (p[0] != zPAR_TOK_PUSHINT || p[5] != zPAR_TOK_CALLEXTERN)
 					continue;
 
@@ -244,8 +271,13 @@ namespace GOTHIC_NAMESPACE
 				return;
 
 			// The wrapper must be active before the marker can appear.
-			if (InstallHlpRandomHook())
+			// Patch once per loaded script set.
+			static zCPar_Symbol* patchedFor = nullptr;
+			if (InstallHlpRandomHook() && patchedFor != HookedSymbol)
+			{
 				PatchCreateAmbientInv();
+				patchedFor = HookedSymbol;
+			}
 		}
 	}
 

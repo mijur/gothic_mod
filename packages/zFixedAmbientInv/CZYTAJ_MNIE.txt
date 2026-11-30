@@ -1,4 +1,4 @@
-zFixedAmbientInv 1.0.5 - plugin Union 1.0m
+zFixedAmbientInv 1.0.6 - plugin Union 1.0m
 Gothic II: Noc Kruka (polska wersja Steam)
 =============================================
 
